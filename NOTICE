@@ -1,0 +1,27 @@
+gplay-go
+Copyright (C) 2026 The gplay-go authors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE for the full text.
+
+Third-party files included in this project are listed below with their
+upstream project, source commit and licence.
+
+1. proto/GooglePlay.proto
+   Source:    https://github.com/EFForg/rs-google-play
+              googleplay-protobuf/protos/GooglePlay.proto
+              commit eb423a3edfc653a1d533d4b7f6c9148d5bc144a8
+   Origin:    AuroraOSS/gplayapi, with a patch by the EFF
+   Copyright: 2020-2023 Aurora OSS; 2023-2024 The Calyx Institute
+   Licence:   GPL-3.0-or-later
+   Derived:   internal/pb/GooglePlay.pb.go (generated, same licence header)
+
+2. internal/device/data/device.properties
+   Source:    https://github.com/EFForg/rs-google-play
+              gpapi/device.properties
+              commit eb423a3edfc653a1d533d4b7f6c9148d5bc144a8
+   Copyright: AuroraOSS; The Calyx Institute (see per-profile headers)
+   Licence:   GPL-3.0-or-later
+   Use:       embedded unchanged as the default device profile set
