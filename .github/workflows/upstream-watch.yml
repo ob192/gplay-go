@@ -1,0 +1,28 @@
+name: upstream-watch
+
+# Weekly: did upstream change the files we vendor or port from (upstream.json)?
+# Fails with the diff in the log when it did; follow docs/UPDATING.md.
+
+on:
+  schedule:
+    - cron: "43 5 * * 1" # Mondays 05:43 UTC, before the canary
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Compare recorded upstream commits with upstream heads
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./tools/upstreamwatch

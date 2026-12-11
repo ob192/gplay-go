@@ -1,0 +1,72 @@
+{
+  "comment": "Upstream files this project vendors or ports from. 'commit' is the last upstream commit that changed the file when we last synced. Checked by tools/upstreamwatch (see docs/UPDATING.md).",
+  "files": [
+    {
+      "name": "proto",
+      "role": "vendored",
+      "host": "github",
+      "repo": "EFForg/rs-google-play",
+      "ref": "master",
+      "path": "googleplay-protobuf/protos/GooglePlay.proto",
+      "commit": "9bf2cc11b9f6150f33d013a5aecf4efdeb7b8c2e",
+      "local": "proto/GooglePlay.proto"
+    },
+    {
+      "name": "device-properties",
+      "role": "vendored",
+      "host": "github",
+      "repo": "EFForg/rs-google-play",
+      "ref": "master",
+      "path": "gpapi/device.properties",
+      "commit": "c52081b23c23e0f2b98697d840ade97434aba15e",
+      "local": "internal/device/data/device.properties"
+    },
+    {
+      "name": "constants",
+      "role": "ported",
+      "host": "github",
+      "repo": "EFForg/rs-google-play",
+      "ref": "master",
+      "path": "gpapi/src/consts.rs",
+      "commit": "a699d3f69b4d20a70a8657caf5ca0aaabb35fa02",
+      "local": "internal/consts/consts.go"
+    },
+    {
+      "name": "client-logic",
+      "role": "ported",
+      "host": "github",
+      "repo": "EFForg/rs-google-play",
+      "ref": "master",
+      "path": "gpapi/src/lib.rs",
+      "commit": "6cf98f6feda62d71d4ef236dd90c31a9e9862531",
+      "local": "internal/checkin, internal/api, internal/play"
+    },
+    {
+      "name": "aurora-proto",
+      "role": "signal",
+      "host": "gitlab",
+      "repo": "AuroraOSS/gplayapi",
+      "ref": "master",
+      "path": "lib/src/main/proto/v1/GooglePlay.proto",
+      "commit": "40e03a2c646501d193ece870be19fa9f23c189bf"
+    },
+    {
+      "name": "aurora-delivery",
+      "role": "signal",
+      "host": "gitlab",
+      "repo": "AuroraOSS/gplayapi",
+      "ref": "master",
+      "path": "lib/src/main/kotlin/com/aurora/gplayapi/api/internal/AuthenticatedDeliveryApi.kt",
+      "commit": "40e03a2c646501d193ece870be19fa9f23c189bf"
+    },
+    {
+      "name": "aurora-endpoints",
+      "role": "signal",
+      "host": "gitlab",
+      "repo": "AuroraOSS/gplayapi",
+      "ref": "master",
+      "path": "lib/src/main/kotlin/com/aurora/gplayapi/PlayEndpoints.kt",
+      "commit": "40e03a2c646501d193ece870be19fa9f23c189bf"
+    }
+  ]
+}

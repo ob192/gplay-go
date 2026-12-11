@@ -1,0 +1,40 @@
+name: canary
+
+# One live login + details + verified download against Google Play, weekly.
+# Uses a throwaway account from repository secrets:
+#   GPLAY_EMAIL, GPLAY_AAS_TOKEN (or GPLAY_AUTH_TOKEN)
+# optional repository variables: GPLAY_CANARY_APP, GPLAY_DEVICE.
+# Without secrets the job reports SKIP and passes.
+# Exit codes: 10 ACCOUNT, 11 PROTOCOL, 12 TRANSIENT (see tools/canary).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC; keep it rare
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run canary (no retries)
+        env:
+          GPLAY_EMAIL: ${{ secrets.GPLAY_EMAIL }}
+          GPLAY_AAS_TOKEN: ${{ secrets.GPLAY_AAS_TOKEN }}
+          GPLAY_AUTH_TOKEN: ${{ secrets.GPLAY_AUTH_TOKEN }}
+          GPLAY_CANARY_APP: ${{ vars.GPLAY_CANARY_APP }}
+          GPLAY_DEVICE: ${{ vars.GPLAY_DEVICE }}
+        run: go run ./tools/canary
