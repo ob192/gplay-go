@@ -106,7 +106,6 @@ func Run(ctx context.Context, cfg config) Result {
 	if r.App == "" {
 		r.App = DefaultApp
 	}
-	defer func() { r.Duration = time.Since(start) }()
 	if cfg.Email == "" || (cfg.AASToken.IsZero() && cfg.AuthToken.IsZero()) {
 		r.Class, r.Err = ClassSkip, errors.New("GPLAY_EMAIL and GPLAY_AAS_TOKEN (or GPLAY_AUTH_TOKEN) are not set")
 		return r
@@ -152,6 +151,7 @@ func Run(ctx context.Context, cfg config) Result {
 	}
 	r.Files = len(res.Files)
 	r.Class = ClassOK
+	r.Duration = time.Since(start)
 	return r
 }
 
@@ -187,7 +187,7 @@ func isNetErr(err error) bool {
 func Print(w io.Writer, r Result) {
 	switch r.Class {
 	case ClassOK:
-		fmt.Fprintf(w, "canary: OK %s %s, %d files in %s\n", r.App, r.Version, r.Files, r.Duration.Round(time.Second))
+		fmt.Fprintf(w, "canary: OK %s %s, %d files in %s\n", r.App, r.Version, r.Files, r.Duration.Round(100*time.Millisecond))
 	case ClassSkip:
 		fmt.Fprintf(w, "canary: SKIP %v\n", r.Err)
 		fmt.Fprintf(w, "::notice title=gplay canary skipped::%v\n", r.Err)

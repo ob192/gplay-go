@@ -1,6 +1,6 @@
 # ADR 0004 — Phase 4: Authentication
 
-Status: done offline (2026-12-11); live check pending
+Status: done; live-checked 2026-12-11
 
 ## Context
 

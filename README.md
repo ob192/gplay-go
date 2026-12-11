@@ -3,9 +3,9 @@
 A Go library and small CLI that downloads free Android apps from Google Play
 by speaking the same API the Play Store app uses.
 
-All nine phases are implemented and pass offline tests. Nothing has been
-verified against Google yet: live tests (`GPLAY_LIVE=1`) and the canary need
-a throwaway account.
+All nine phases are implemented. They pass the offline tests and were
+checked live against Google Play on 2026-12-11 (login, details, split and
+`.apks` downloads, `GPLAY_LIVE=1` tests, canary).
 
 - Using it: [docs/USAGE.md](docs/USAGE.md)
 - When Google changes something: [docs/UPDATING.md](docs/UPDATING.md),

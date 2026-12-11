@@ -1,6 +1,6 @@
 # ADR 0006 — Phase 6: API client
 
-Status: done offline (2026-12-11); live check pending
+Status: done; live-checked 2026-12-11
 
 ## Context
 

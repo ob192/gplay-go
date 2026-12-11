@@ -131,7 +131,7 @@ func TestCanaryOK(t *testing.T) {
 	if r.Class != ClassOK {
 		t.Fatalf("class %s at %s: %v", r.Class, r.Step, r.Err)
 	}
-	if r.Files != 2 || r.Version != "5.0 (5)" || r.App != DefaultApp {
+	if r.Files != 2 || r.Version != "5.0 (5)" || r.App != DefaultApp || r.Duration <= 0 {
 		t.Fatalf("result %+v", r)
 	}
 	var out bytes.Buffer

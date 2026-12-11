@@ -1,6 +1,6 @@
 # ADR 0009 — Phase 9: Staying current
 
-Status: done offline (2026-12-11); live canary pending
+Status: done; live-checked 2026-12-11
 
 ## Context
 
@@ -93,3 +93,14 @@ Checks against "Done when":
 Open:
 - Add the CI secrets `GPLAY_EMAIL` and `GPLAY_AAS_TOKEN`, then run the canary workflow once by hand.
 - The workflows have never run, because there is no git repository or remote yet.
+
+### Live check (2026-12-11)
+
+Done with a throwaway account:
+- `gplay login` exchanged a fresh OAuth token for an AAS token, then completed check-in, device config upload, the auth token and TOC.
+- `gplay details` and `gplay download` for `com.google.android.calculator` returned version code 85124331. The download gave three files that verified against their size and hash: the base APK, `config.arm64_v8a` and `config.xxhdpi`. Each is a valid APK with a manifest.
+- `--output bundle` wrote a SAI `.apks` with stored entries, no data descriptors, and the metadata entry first.
+- With `GPLAY_LIVE=1`, these tests pass: Login, AuthToken, Resolve and DownloadBundle. The two tests that need a fresh one-time OAuth token (`TestLiveAASToken`, `TestLiveCLI`) were skipped; the manual `gplay login` above exercised that path instead.
+- The canary reports OK, exit 0.
+
+This check found that the canary printed a duration of 0s on success, because a deferred assignment ran after the result had been returned. That is now fixed and the offline test covers it.

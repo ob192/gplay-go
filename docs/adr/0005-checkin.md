@@ -1,6 +1,6 @@
 # ADR 0005 — Phase 5: Device check-in
 
-Status: done offline (2026-12-11); live check pending
+Status: done; live-checked 2026-12-11
 
 ## Context
 
