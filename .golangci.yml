@@ -1,0 +1,27 @@
+version: "2"
+
+run:
+  timeout: 3m
+  tests: true
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - misspell
+    - bodyclose
+    - noctx
+    - errorlint
+    - gosec
+  exclusions:
+    paths:
+      - internal/pb # generated protobuf code
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

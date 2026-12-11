@@ -1,0 +1,31 @@
+# Build output
+/bin/
+/dist/
+
+# Test and coverage output
+*.test
+*.out
+coverage.*
+
+# Local secrets and state (tokens, sessions, downloads)
+.env
+*.token
+/.gplay/
+/downloads/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Pinned code-generation tools (scripts/install-tools.sh)
+/.tools/
+
+# gplay state and downloads if --state-dir/--dir point inside the repo
+tokens.json
+session.json
+*.part
+*.apk
+*.apks
+*.obb
+*.dm
