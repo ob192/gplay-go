@@ -184,7 +184,7 @@ func fetchOne(ctx context.Context, dir string, it Item, o Options, report func(P
 		}
 		return fmt.Errorf("download %s: %w", it.Name, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	flags := os.O_WRONLY | os.O_CREATE
 	switch {
@@ -284,7 +284,7 @@ func hashFile(path string, h io.Writer) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	_, err = io.Copy(h, f)
 	return err
 }

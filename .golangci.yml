@@ -17,9 +17,21 @@ linters:
     - noctx
     - errorlint
     - gosec
+  settings:
+    errcheck:
+      # Writes of human output to stdout/stderr: nothing useful to do on failure.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
   exclusions:
     paths:
       - internal/pb # generated protobuf code
+    rules:
+      # Tests use fake tokens, fake servers and temp paths on purpose.
+      - path: _test\.go
+        linters:
+          - gosec
 
 formatters:
   enable:

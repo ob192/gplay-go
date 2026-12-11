@@ -145,12 +145,12 @@ func TestDownloadFilesAndBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	inZip := map[string][]byte{}
 	for _, f := range zr.File {
 		r, _ := f.Open()
 		b, _ := io.ReadAll(r)
-		r.Close()
+		_ = r.Close()
 		inZip[f.Name] = b
 	}
 	if len(inZip) != 3 || inZip["meta.sai_v2.json"] == nil {

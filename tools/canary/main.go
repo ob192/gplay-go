@@ -82,7 +82,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "canary:", err)
 		os.Exit(exitCodes[ClassTransient])
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	cfg.Dir = dir
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -92,10 +92,10 @@ func main() {
 	if path := os.Getenv("GITHUB_STEP_SUMMARY"); path != "" {
 		if f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600); err == nil { //nolint:gosec // CI-provided path
 			Summary(f, r)
-			f.Close()
+			_ = f.Close()
 		}
 	}
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir) // os.Exit skips deferred calls
 	os.Exit(exitCodes[r.Class])
 }
 

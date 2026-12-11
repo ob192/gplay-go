@@ -176,7 +176,7 @@ func plan(pkg string, d *Delivery, o DownloadOptions) ([]download.Item, []string
 func fetchOptions(d *Delivery, o DownloadOptions) download.Options {
 	cookies := make([]*http.Cookie, 0, len(d.Cookies))
 	for _, c := range d.Cookies {
-		cookies = append(cookies, &http.Cookie{Name: c.Name, Value: c.Value})
+		cookies = append(cookies, &http.Cookie{Name: c.Name, Value: c.Value}) //nolint:gosec // request cookie; Secure/HttpOnly apply to Set-Cookie only
 	}
 	return download.Options{HTTP: o.HTTPClient, Parallel: o.Parallel, Progress: o.Progress, Cookies: cookies}
 }

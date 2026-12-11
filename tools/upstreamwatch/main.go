@@ -142,7 +142,7 @@ func checkOne(ctx context.Context, h Hosts, e Entry, root string, maxLines int) 
 		}
 	}
 	if e.Role == "vendored" {
-		local, err := os.ReadFile(filepath.Join(root, e.Local))
+		local, err := os.ReadFile(filepath.Join(root, e.Local)) //nolint:gosec // path from the repository's own manifest
 		if err != nil {
 			r.Err = err
 			return r
@@ -155,7 +155,7 @@ func checkOne(ctx context.Context, h Hosts, e Entry, root string, maxLines int) 
 			r.Err = fmt.Errorf("fetch current version: %w", err)
 			return r
 		}
-		r.Diff, r.DiffSkipped = unifiedDiff(e.Path, recorded, current, e.Commit[:min(12, len(e.Commit))], latest[:min(12, len(latest))], maxLines)
+		r.Diff, r.DiffSkipped = unifiedDiff(ctx, e.Path, recorded, current, e.Commit[:min(12, len(e.Commit))], latest[:min(12, len(latest))], maxLines)
 	}
 	return r
 }
@@ -260,7 +260,7 @@ func get(ctx context.Context, h Hosts, u string, githubAPI bool) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
 		return nil, err
@@ -273,7 +273,7 @@ func get(ctx context.Context, h Hosts, u string, githubAPI bool) ([]byte, error)
 
 // unifiedDiff runs diff -u on the two versions. It returns the diff (cut
 // after maxLines) or the reason there is none.
-func unifiedDiff(path string, a, b []byte, aLabel, bLabel string, maxLines int) (string, string) {
+func unifiedDiff(ctx context.Context, path string, a, b []byte, aLabel, bLabel string, maxLines int) (string, string) {
 	if bytes.Equal(a, b) {
 		return "", "content identical (commit touched other files or only metadata)"
 	}
@@ -285,7 +285,7 @@ func unifiedDiff(path string, a, b []byte, aLabel, bLabel string, maxLines int) 
 	if err != nil {
 		return "", err.Error()
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	fa, fb := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	if err := os.WriteFile(fa, a, 0o600); err != nil {
 		return "", err.Error()
@@ -293,11 +293,11 @@ func unifiedDiff(path string, a, b []byte, aLabel, bLabel string, maxLines int) 
 	if err := os.WriteFile(fb, b, 0o600); err != nil {
 		return "", err.Error()
 	}
-	cmd := exec.Command(diffBin, "-u", //nolint:gosec // fixed program, temp files
+	cmd := exec.CommandContext(ctx, diffBin, "-u", //nolint:gosec // fixed program, temp files
 		"--label", path+"@"+aLabel, "--label", path+"@"+bLabel, fa, fb)
 	out, err := cmd.Output()
 	var ee *exec.ExitError
-	if err != nil && !(errors.As(err, &ee) && ee.ExitCode() == 1) { // 1 means "files differ"
+	if err != nil && (!errors.As(err, &ee) || ee.ExitCode() != 1) { // 1 means "files differ"
 		return "", "diff failed: " + err.Error()
 	}
 	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")

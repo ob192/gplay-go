@@ -17,6 +17,7 @@ package auth
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -222,7 +223,7 @@ func authHeaders(r AuthRequest) map[string]string {
 
 // GSFIDHex formats a GSF ID the way upstream does (lowercase hex of the
 // signed 64-bit value's bits).
-func GSFIDHex(id int64) string { return strconv.FormatUint(uint64(id), 16) }
+func GSFIDHex(id int64) string { return strconv.FormatUint(uint64(id), 16) } //nolint:gosec // reinterpret the ID's 64 bits on purpose
 
 // do sends the request and returns the parsed key=value reply, or an *Error.
 func (c *Client) do(req *http.Request, step Step) (map[string]string, error) {
@@ -236,7 +237,7 @@ func (c *Client) do(req *http.Request, step Step) (map[string]string, error) {
 		}
 		return nil, fmt.Errorf("auth: %s request failed", step)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReply))
 	if err != nil {
@@ -247,7 +248,7 @@ func (c *Client) do(req *http.Request, step Step) (map[string]string, error) {
 	if code, failed := reply["error"]; failed || resp.StatusCode != http.StatusOK {
 		e := &Error{Step: step, Status: resp.StatusCode, Code: code}
 		e.Kind = classify(step, resp.StatusCode, code)
-		if e.Kind == ErrRateLimited {
+		if errors.Is(e.Kind, ErrRateLimited) {
 			e.RetryAfter = retryAfter(resp.Header.Get("Retry-After"))
 		}
 		return nil, e

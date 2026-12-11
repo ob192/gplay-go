@@ -142,7 +142,7 @@ func (c *Client) Do(ctx context.Context, s *session.Session, r Request) (*pb.Res
 		w, err := c.do(ctx, s, r)
 		var e *Error
 		if err == nil || attempt >= c.Retries || !errors.As(err, &e) ||
-			(e.Kind != ErrRateLimited && e.Kind != ErrServer) {
+			(!errors.Is(e.Kind, ErrRateLimited) && !errors.Is(e.Kind, ErrServer)) {
 			return w, err
 		}
 		if serr := c.sleep(ctx, backoff(attempt, e.RetryAfter)); serr != nil {
@@ -181,7 +181,7 @@ func (c *Client) do(ctx context.Context, s *session.Session, r Request) (*pb.Res
 		if decodeErr == nil {
 			e.Message = w.GetCommands().GetDisplayErrorMessage()
 		}
-		if e.Kind == ErrRateLimited {
+		if errors.Is(e.Kind, ErrRateLimited) {
 			e.RetryAfter = retryAfter(hdr.Get("Retry-After"))
 		}
 		return nil, e
@@ -201,7 +201,7 @@ func (c *Client) Raw(req *http.Request, path string) ([]byte, error) {
 	}
 	if status != http.StatusOK {
 		e := &Error{Path: path, Status: status, Kind: classify(status)}
-		if e.Kind == ErrRateLimited {
+		if errors.Is(e.Kind, ErrRateLimited) {
 			e.RetryAfter = retryAfter(hdr.Get("Retry-After"))
 		}
 		return nil, e
@@ -210,7 +210,7 @@ func (c *Client) Raw(req *http.Request, path string) ([]byte, error) {
 }
 
 func (c *Client) send(req *http.Request, path string) ([]byte, int, http.Header, error) {
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.httpClient().Do(req) //nolint:gosec // host is the configured Play API base URL
 	if err != nil {
 		// *url.Error repeats the URL, which can carry identifiers in its
 		// query (phase 6). Keep only the cause.
@@ -220,7 +220,7 @@ func (c *Client) send(req *http.Request, path string) ([]byte, int, http.Header,
 		}
 		return nil, 0, nil, fmt.Errorf("api: %s: request failed", path)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
 	if err != nil {
 		return nil, 0, nil, fmt.Errorf("api: %s: read reply: %w", path, err)

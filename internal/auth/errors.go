@@ -67,10 +67,10 @@ func classify(step Step, status int, code string) error {
 	case "NeedsBrowser", "CaptchaRequired":
 		return ErrNeedsBrowser
 	}
-	switch {
-	case status == 429:
+	switch status {
+	case 429:
 		return ErrRateLimited
-	case status == 401 || status == 403:
+	case 401, 403:
 		if step == StepAAS {
 			return ErrBadCredentials
 		}

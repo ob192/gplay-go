@@ -28,7 +28,7 @@ func TestWriteAPKS(t *testing.T) {
 
 	zr, err := zip.OpenReader(out)
 	must(t, err)
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	names := []string{}
 	for _, f := range zr.File {
 		names = append(names, f.Name)
@@ -96,7 +96,7 @@ func read(t *testing.T, f *zip.File) []byte {
 	t.Helper()
 	r, err := f.Open()
 	must(t, err)
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	b, err := io.ReadAll(r)
 	must(t, err)
 	return b

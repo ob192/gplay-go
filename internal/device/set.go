@@ -46,11 +46,11 @@ func Parse(r io.Reader) (*Set, error) {
 
 // LoadFile parses the properties file at path.
 func LoadFile(path string) (*Set, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // the caller chooses which properties file to load
 	if err != nil {
 		return nil, fmt.Errorf("device properties: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s, err := Parse(f)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)

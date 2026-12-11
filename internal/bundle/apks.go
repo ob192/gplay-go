@@ -96,8 +96,8 @@ func WriteAPKS(path string, app App, entries []Entry, now time.Time) (err error)
 	}
 	defer func() {
 		if err != nil {
-			tmp.Close()
-			os.Remove(tmp.Name())
+			_ = tmp.Close()
+			_ = os.Remove(tmp.Name())
 		}
 	}()
 
@@ -141,7 +141,7 @@ func storeFile(zw *zip.Writer, e Entry, t time.Time) error {
 	if err != nil {
 		return fmt.Errorf("bundle: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	crc := crc32.NewIEEE()
 	size, err := io.Copy(crc, f)
 	if err != nil {

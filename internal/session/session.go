@@ -120,7 +120,7 @@ func (f FileStore) Load(_ context.Context, profiles *device.Set) (*Session, erro
 	}
 	p, err := profiles.Get(fs.Profile)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrNoSession, err)
+		return nil, fmt.Errorf("%w: %w", ErrNoSession, err)
 	}
 	s := &Session{
 		Email:                   fs.Email,

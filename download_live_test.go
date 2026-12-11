@@ -52,7 +52,7 @@ func TestLiveDownloadBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	base, _ := os.ReadFile(res.Files[0])
 	for _, f := range zr.File {
 		if f.Name != "base.apk" {
@@ -60,7 +60,7 @@ func TestLiveDownloadBundle(t *testing.T) {
 		}
 		r, _ := f.Open()
 		b, _ := io.ReadAll(r)
-		r.Close()
+		_ = r.Close()
 		if !bytes.Equal(b, base) {
 			t.Fatal("base.apk in the bundle differs from the downloaded file")
 		}

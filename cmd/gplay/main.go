@@ -35,8 +35,8 @@ const (
 // token store, never from flags (they would land in shell history).
 const (
 	envEmail      = "GPLAY_EMAIL"
-	envOAuthToken = "GPLAY_OAUTH_TOKEN"
-	envAuthToken  = "GPLAY_AUTH_TOKEN"
+	envOAuthToken = "GPLAY_OAUTH_TOKEN" //nolint:gosec // variable name, not a credential
+	envAuthToken  = "GPLAY_AUTH_TOKEN"  //nolint:gosec // variable name, not a credential
 	envStateDir   = "GPLAY_STATE_DIR"
 )
 

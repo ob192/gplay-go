@@ -221,12 +221,12 @@ func TestErrorMapping(t *testing.T) {
 }
 
 func TestTransportErrorHidesToken(t *testing.T) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	addr := ln.Addr().String()
-	ln.Close() // nothing listens here now
+	_ = ln.Close() // nothing listens here now
 
 	c := &Client{BaseURL: "http://" + addr}
 	_, err = c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS), Profile: profile(t), GSFID: testGSFID})
@@ -292,7 +292,7 @@ func TestHTTPClientIsHTTP1Only(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.Proto != "HTTP/1.1" || string(body) != "HTTP/1.1" {
 		t.Fatalf("negotiated %s (server saw %s), want HTTP/1.1", resp.Proto, body)
