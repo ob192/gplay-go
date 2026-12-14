@@ -10,6 +10,9 @@
 //     base.apk and split_<name>.apk).
 //
 // SAI also writes a v1 meta and an icon; its reader needs neither.
+//
+// Module: leaf. Depends on nothing else in this repository.
+// API: WriteAPKS, App, Entry.
 package bundle
 
 import (

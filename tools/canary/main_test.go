@@ -20,8 +20,8 @@ import (
 
 // fakeGoogle answers the whole canary flow. Like the real service, it
 // rejects requests whose protocol values are wrong. The expected values are
-// written out here on purpose, not taken from internal/consts: breaking a
-// constant there must make the canary fail (docs/UPDATING.md, canary drill).
+// written out here on purpose, not taken from the internal protocol.go files: breaking a
+// constant there must make the canary fail (the canary drill).
 type fakeGoogle struct {
 	t *testing.T
 
@@ -124,7 +124,7 @@ func canary(t *testing.T, f *fakeGoogle) Result {
 }
 
 // TestCanaryOK is the test the canary drill breaks: with a wrong constant in
-// internal/consts it must fail with PROTOCOL.
+// an internal protocol.go file it must fail with PROTOCOL.
 func TestCanaryOK(t *testing.T) {
 	f := &fakeGoogle{}
 	r := canary(t, f)
@@ -210,7 +210,7 @@ func TestClassify(t *testing.T) {
 func TestSummary(t *testing.T) {
 	var out bytes.Buffer
 	Summary(&out, Result{Class: ClassProtocol, Step: "details", App: "a.b", Err: errors.New("boom")})
-	for _, want := range []string{"### gplay canary: PROTOCOL", "| Step | details |", "docs/UPDATING.md"} {
+	for _, want := range []string{"### gplay canary: PROTOCOL", "| Step | details |", "tools/upstreamwatch"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("summary lacks %q:\n%s", want, out.String())
 		}

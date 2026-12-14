@@ -12,8 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // Values that must never appear in an error, log line or printed struct.
@@ -65,16 +66,16 @@ func server(t *testing.T, status int, hdr map[string]string, body string, check 
 
 func TestAASTokenRequestAndReply(t *testing.T) {
 	c := server(t, 200, nil, "SID=x\r\nLSID=y\r\nToken="+testAAS+"\r\nEmail="+testEmail+"\r\n", func(r *http.Request, body []byte) {
-		if r.Method != http.MethodPost || r.URL.Path != consts.AuthPath {
-			t.Errorf("%s %s, want POST %s", r.Method, r.URL.Path, consts.AuthPath)
+		if r.Method != http.MethodPost || r.URL.Path != AuthPath {
+			t.Errorf("%s %s, want POST %s", r.Method, r.URL.Path, AuthPath)
 		}
 		if r.URL.RawQuery != "" {
 			t.Errorf("AAS exchange must not use a query string: %q", r.URL.RawQuery)
 		}
-		if got := r.Header.Get("Content-Type"); got != consts.ContentTypeForm {
+		if got := r.Header.Get("Content-Type"); got != transport.ContentTypeForm {
 			t.Errorf("Content-Type = %q", got)
 		}
-		if got := r.Header.Get("App"); got != consts.GMSPackage {
+		if got := r.Header.Get("App"); got != transport.GMSPackage {
 			t.Errorf("App = %q", got)
 		}
 		if ua, ok := r.Header["User-Agent"]; ok {
@@ -85,11 +86,11 @@ func TestAASTokenRequestAndReply(t *testing.T) {
 			t.Fatalf("body is not a form: %v", err)
 		}
 		want := map[string]string{
-			"Email": testEmail, "Token": testOAuth, "service": consts.AASService,
-			"lang": "en", "device_country": "us", "sdk_version": consts.AASSDKVersion,
-			"google_play_services_version": consts.AASPlayServicesVersion,
+			"Email": testEmail, "Token": testOAuth, "service": AASService,
+			"lang": "en", "device_country": "us", "sdk_version": AASSDKVersion,
+			"google_play_services_version": AASPlayServicesVersion,
 			"get_accountid":                "1", "ACCESS_TOKEN": "1", "add_account": "1",
-			"callerPkg": consts.GMSPackage, "callerSig": consts.CallerSig, "droidguard_results": "null",
+			"callerPkg": transport.GMSPackage, "callerSig": CallerSig, "droidguard_results": "null",
 		}
 		for k, v := range want {
 			if form.Get(k) != v {
@@ -101,7 +102,7 @@ func TestAASTokenRequestAndReply(t *testing.T) {
 		}
 	})
 
-	res, err := c.AASToken(context.Background(), testEmail, NewSecret(testOAuth))
+	res, err := c.AASToken(context.Background(), testEmail, secret.New(testOAuth))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +114,7 @@ func TestAASTokenRequestAndReply(t *testing.T) {
 func TestAuthTokenRequestAndReply(t *testing.T) {
 	p := profile(t)
 	c := server(t, 200, nil, "SID=x\nAuth="+testAuth+"\nExpiry=1800000000\nissueAdvice=auto\n", func(r *http.Request, body []byte) {
-		if r.Method != http.MethodPost || r.URL.Path != consts.AuthPath {
+		if r.Method != http.MethodPost || r.URL.Path != AuthPath {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
 		if len(body) != 0 || r.ContentLength != 0 {
@@ -121,12 +122,12 @@ func TestAuthTokenRequestAndReply(t *testing.T) {
 		}
 		q := r.URL.Query()
 		want := map[string]string{
-			"Email": testEmail, "Token": testAAS, "service": consts.AuthService,
+			"Email": testEmail, "Token": testAAS, "service": AuthService,
 			"androidId": "3a8b1c2d4e5f6071", "sdk_version": "35",
 			"google_play_services_version": "251333035",
-			"device_country":               "us", "lang": "en", "callerSig": consts.CallerSig,
-			"app": consts.VendingPackage, "client_sig": consts.ClientSig, "callerPkg": consts.GMSPackage,
-			"oauth2_foreground": "1", "token_request_options": consts.AuthTokenRequestOptions,
+			"device_country":               "us", "lang": "en", "callerSig": CallerSig,
+			"app": VendingPackage, "client_sig": ClientSig, "callerPkg": transport.GMSPackage,
+			"oauth2_foreground": "1", "token_request_options": AuthTokenRequestOptions,
 			"check_email": "1", "system_partition": "1",
 		}
 		for k, v := range want {
@@ -140,12 +141,12 @@ func TestAuthTokenRequestAndReply(t *testing.T) {
 		if got := r.Header.Get("User-Agent"); got != "GoogleAuth/1.4 (tegu BD4A.250405.003)" {
 			t.Errorf("User-Agent = %q", got)
 		}
-		if r.Header.Get("App") != consts.GMSPackage || r.Header.Get("Device") != "3a8b1c2d4e5f6071" {
+		if r.Header.Get("App") != transport.GMSPackage || r.Header.Get("Device") != "3a8b1c2d4e5f6071" {
 			t.Errorf("App/Device = %q/%q", r.Header.Get("App"), r.Header.Get("Device"))
 		}
 	})
 
-	res, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS), Profile: p, GSFID: testGSFID})
+	res, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: secret.New(testAAS), Profile: p, GSFID: testGSFID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +164,7 @@ func TestAuthTokenWithoutGSFID(t *testing.T) {
 			t.Error("androidId/Device must be omitted when the GSF ID is unknown")
 		}
 	})
-	res, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS), Profile: profile(t)})
+	res, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: secret.New(testAAS), Profile: profile(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,9 +202,9 @@ func TestErrorMapping(t *testing.T) {
 			c := server(t, tc.status, tc.hdr, tc.body, nil)
 			var err error
 			if tc.step == StepAAS {
-				_, err = c.AASToken(context.Background(), testEmail, NewSecret(testOAuth))
+				_, err = c.AASToken(context.Background(), testEmail, secret.New(testOAuth))
 			} else {
-				_, err = c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS), Profile: profile(t), GSFID: testGSFID})
+				_, err = c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: secret.New(testAAS), Profile: profile(t), GSFID: testGSFID})
 			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
@@ -229,13 +230,13 @@ func TestTransportErrorHidesToken(t *testing.T) {
 	_ = ln.Close() // nothing listens here now
 
 	c := &Client{BaseURL: "http://" + addr}
-	_, err = c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS), Profile: profile(t), GSFID: testGSFID})
+	_, err = c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: secret.New(testAAS), Profile: profile(t), GSFID: testGSFID})
 	if err == nil {
 		t.Fatal("expected a connection error")
 	}
 	assertNoSecrets(t, "transport error", err.Error())
 
-	_, err = c.AASToken(context.Background(), testEmail, NewSecret(testOAuth))
+	_, err = c.AASToken(context.Background(), testEmail, secret.New(testOAuth))
 	if err == nil {
 		t.Fatal("expected a connection error")
 	}
@@ -250,7 +251,7 @@ func TestContextCancel(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL}
-	_, err := c.AASToken(ctx, testEmail, NewSecret(testOAuth))
+	_, err := c.AASToken(ctx, testEmail, secret.New(testOAuth))
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline exceeded", err)
 	}
@@ -259,46 +260,14 @@ func TestContextCancel(t *testing.T) {
 
 func TestMissingInputs(t *testing.T) {
 	c := &Client{BaseURL: "http://127.0.0.1:1"}
-	if _, err := c.AASToken(context.Background(), "", NewSecret(testOAuth)); err == nil {
+	if _, err := c.AASToken(context.Background(), "", secret.New(testOAuth)); err == nil {
 		t.Error("want error without email")
 	}
-	if _, err := c.AASToken(context.Background(), testEmail, Secret{}); err == nil {
+	if _, err := c.AASToken(context.Background(), testEmail, secret.Secret{}); err == nil {
 		t.Error("want error without OAuth token")
 	}
-	if _, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: NewSecret(testAAS)}); err == nil {
+	if _, err := c.AuthToken(context.Background(), AuthRequest{Email: testEmail, AASToken: secret.New(testAAS)}); err == nil {
 		t.Error("want error without profile")
-	}
-}
-
-// The client must speak HTTP/1.1 even to a server offering HTTP/2 (upstream
-// disables ALPN).
-func TestHTTPClientIsHTTP1Only(t *testing.T) {
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, r.Proto)
-	}))
-	srv.EnableHTTP2 = true
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-
-	hc := NewHTTPClient()
-	tr := hc.Transport.(*http.Transport)
-	tr.TLSClientConfig.RootCAs = srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
-
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := hc.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.Proto != "HTTP/1.1" || string(body) != "HTTP/1.1" {
-		t.Fatalf("negotiated %s (server saw %s), want HTTP/1.1", resp.Proto, body)
-	}
-	if resp.TLS == nil || resp.TLS.NegotiatedProtocol != "" {
-		t.Fatalf("ALPN should not be negotiated, got %q", resp.TLS.NegotiatedProtocol)
 	}
 }
 
@@ -311,19 +280,6 @@ func TestParseReply(t *testing.T) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
-		}
-	}
-}
-
-func TestGSFIDHex(t *testing.T) {
-	cases := map[int64]string{
-		0x3a8b1c2d4e5f6071: "3a8b1c2d4e5f6071",
-		255:                "ff",
-		-1:                 "ffffffffffffffff",
-	}
-	for in, want := range cases {
-		if got := GSFIDHex(in); got != want {
-			t.Errorf("GSFIDHex(%d) = %q, want %q", in, got, want)
 		}
 	}
 }

@@ -11,8 +11,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/play"
 )
 
 func appServer(t *testing.T, micros int64) (*httptest.Server, *[]string) {
@@ -25,16 +25,16 @@ func appServer(t *testing.T, micros int64) (*httptest.Server, *[]string) {
 		mu.Unlock()
 		var m proto.Message
 		switch r.URL.Path {
-		case consts.DetailsPath:
+		case play.DetailsPath:
 			m = &pb.ResponseWrapper{Payload: &pb.Payload{DetailsResponse: &pb.DetailsResponse{Item: &pb.Item{
 				Offer: []*pb.Offer{{Micros: proto.Int64(micros), OfferType: proto.Int32(1)}},
 				Details: &pb.DocumentDetails{AppDetails: &pb.AppDetails{
 					PackageName: proto.String("org.example.app"), VersionCode: proto.Int64(12),
 				}},
 			}}}}
-		case consts.PurchasePath:
+		case play.PurchasePath:
 			m = &pb.ResponseWrapper{Payload: &pb.Payload{BuyResponse: &pb.BuyResponse{EncodedDeliveryToken: proto.String("T")}}}
-		case consts.DeliveryPath:
+		case play.DeliveryPath:
 			if r.URL.Query().Get("dtok") != "T" {
 				t.Errorf("delivery without the purchase token")
 			}
@@ -75,7 +75,7 @@ func TestResolveFreeApp(t *testing.T) {
 	if app.VersionCode != 12 || len(d.Files) != 1 || d.Files[0].Kind != KindBase {
 		t.Fatalf("app=%+v delivery=%+v", app, d)
 	}
-	if want := []string{consts.DetailsPath, consts.PurchasePath, consts.DeliveryPath}; !slices.Equal(*calls, want) {
+	if want := []string{play.DetailsPath, play.PurchasePath, play.DeliveryPath}; !slices.Equal(*calls, want) {
 		t.Fatalf("calls = %v, want %v", *calls, want)
 	}
 }
@@ -86,7 +86,7 @@ func TestResolvePaidAppSendsNoPurchase(t *testing.T) {
 	if _, _, err := c.Resolve(context.Background(), "org.example.app", 0); !errors.Is(err, ErrNotFree) {
 		t.Fatalf("err = %v, want ErrNotFree", err)
 	}
-	if !slices.Equal(*calls, []string{consts.DetailsPath}) {
+	if !slices.Equal(*calls, []string{play.DetailsPath}) {
 		t.Fatalf("calls = %v: nothing after details for a paid app", *calls)
 	}
 }

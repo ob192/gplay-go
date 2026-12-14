@@ -6,7 +6,6 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
 	"github.com/ob192/gplay-go/internal/pb"
 )
@@ -72,7 +71,7 @@ func CheckinRequest(p *device.Profile, locale, tz string, now time.Time) *pb.And
 		},
 		Locale:              proto.String(locale),
 		TimeZone:            proto.String(tz),
-		Version:             proto.Int32(consts.CheckinVersion),
+		Version:             proto.Int32(CheckinVersion),
 		DeviceConfiguration: DeviceConfiguration(p),
 		Fragment:            proto.Int32(0),
 	}

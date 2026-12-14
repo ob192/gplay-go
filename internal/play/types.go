@@ -1,6 +1,9 @@
 // Package play implements the app calls on top of internal/api: details,
 // bulk details, purchase (acquire) and delivery. It returns plain Go types;
 // generated protobuf types never leave this package.
+//
+// Module: depends on api, session, pb. Talks to Google only through the API interface.
+// API: Client (Details, BulkDetails, Acquire, Delivery), App, Delivery, File, errors.
 package play
 
 import (

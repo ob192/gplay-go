@@ -1,5 +1,5 @@
 {
-  "comment": "Upstream files this project vendors or ports from. 'commit' is the last upstream commit that changed the file when we last synced. Checked by tools/upstreamwatch (see docs/UPDATING.md).",
+  "comment": "Upstream files this project vendors or ports from. 'commit' is the last upstream commit that changed the file when we last synced. Checked by tools/upstreamwatch (see README.md, Maintenance).",
   "files": [
     {
       "name": "proto",
@@ -29,7 +29,7 @@
       "ref": "master",
       "path": "gpapi/src/consts.rs",
       "commit": "a699d3f69b4d20a70a8657caf5ca0aaabb35fa02",
-      "local": "internal/consts/consts.go"
+      "local": "internal/transport/transport.go internal/auth/protocol.go internal/api/protocol.go internal/checkin/protocol.go internal/play/protocol.go"
     },
     {
       "name": "client-logic",

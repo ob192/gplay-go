@@ -7,7 +7,7 @@
 //	ACCOUNT    the throwaway account needs attention (token expired, locked,
 //	           browser sign-in or terms needed). Not a code problem.
 //	PROTOCOL   Google answered, but not the way the code expects. Follow
-//	           docs/UPDATING.md.
+//	           README.md, Maintenance.
 //	TRANSIENT  rate limit, 5xx, network or timeout. Rerun later before acting.
 //
 // Environment: GPLAY_EMAIL and GPLAY_AAS_TOKEN (or GPLAY_AUTH_TOKEN) from CI
@@ -212,9 +212,9 @@ func Summary(w io.Writer, r Result) {
 func advice(class string) string {
 	switch class {
 	case ClassAccount:
-		return "Account problem, not a protocol change: refresh the throwaway account's AAS token (docs/USAGE.md) or sign it in once in a browser, then update the CI secret."
+		return "Account problem, not a protocol change: refresh the throwaway account's AAS token (README.md) or sign it in once in a browser, then update the CI secret."
 	case ClassProtocol:
-		return "Protocol change suspected: follow docs/UPDATING.md (run tools/upstreamwatch first)."
+		return "Protocol change suspected: run tools/upstreamwatch and port the upstream change (README.md, Maintenance)."
 	case ClassTransient:
 		return "Transient (rate limit, server or network): rerun later; act only if it repeats."
 	}

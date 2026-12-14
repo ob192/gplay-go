@@ -6,8 +6,8 @@ import (
 	"net/http"
 
 	"github.com/ob192/gplay-go/internal/api"
-	"github.com/ob192/gplay-go/internal/auth"
 	"github.com/ob192/gplay-go/internal/play"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // Public names for the app-call types.
@@ -67,7 +67,7 @@ func NewClient(s *Session, o ClientOptions) (*Client, error) {
 	}
 	hc := o.HTTPClient
 	if hc == nil {
-		hc = auth.NewHTTPClient()
+		hc = transport.NewHTTPClient()
 	}
 	retries := o.Retries
 	switch {

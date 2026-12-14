@@ -17,8 +17,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/consts"
+	"github.com/ob192/gplay-go/internal/auth"
+	"github.com/ob192/gplay-go/internal/checkin"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 const (
@@ -62,7 +64,7 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 
 	switch r.URL.Path {
-	case consts.CheckinPath:
+	case checkin.CheckinPath:
 		var req pb.AndroidCheckinRequest
 		if err := proto.Unmarshal(body, &req); err != nil || req.GetVersion() != 3 || req.GetDeviceConfiguration() == nil {
 			f.t.Errorf("bad check-in request: %v", err)
@@ -72,7 +74,7 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeProto(w, &pb.AndroidCheckinResponse{AndroidId: proto.Uint64(fakeGSFID), DeviceCheckinConsistencyToken: proto.String(fakeConsTok)})
 
-	case consts.UploadDeviceConfigPath:
+	case checkin.UploadDeviceConfigPath:
 		var req pb.UploadDeviceConfigRequest
 		if err := proto.Unmarshal(body, &req); err != nil || req.GetDeviceConfiguration() == nil {
 			f.t.Errorf("bad device config request: %v", err)
@@ -83,7 +85,7 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.expectDeviceHeaders(r, false)
 		writeProto(w, &pb.ResponseWrapper{Payload: &pb.Payload{UploadDeviceConfigResponse: &pb.UploadDeviceConfigResponse{UploadDeviceConfigToken: proto.String(fakeCfgTok)}}})
 
-	case consts.AuthPath:
+	case auth.AuthPath:
 		q := r.URL.Query()
 		if q.Get("Token") != fakeAAS || q.Get("androidId") != fakeGSFHex || q.Get("Email") != fakeEmail {
 			f.t.Errorf("auth request: androidId=%q email=%q token ok=%t", q.Get("androidId"), q.Get("Email"), q.Get("Token") == fakeAAS)
@@ -92,7 +94,7 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		exp := f.now.Add(f.expiresIn).Unix()
 		_, _ = fmt.Fprintf(w, "Auth=ya29.SECRET-AUTH-%d\nExpiry=%d\n", f.authIssued, exp)
 
-	case consts.TOCPath:
+	case checkin.TOCPath:
 		f.expectDeviceHeaders(r, true)
 		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if f.tocAlways != 0 {
@@ -109,7 +111,7 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeProto(w, &pb.ResponseWrapper{Payload: &pb.Payload{TocResponse: toc}})
 
-	case consts.AcceptTOSPath:
+	case checkin.AcceptTOSPath:
 		f.tosForm, _ = url.ParseQuery(string(body))
 		f.accepted = true
 		writeProto(w, &pb.ResponseWrapper{Payload: &pb.Payload{AcceptTosResponse: &pb.AcceptTosResponse{}}})
@@ -141,7 +143,7 @@ func (f *fakeGoogle) takeCalls() []string {
 
 func writeProto(w http.ResponseWriter, m proto.Message) {
 	b, _ := proto.Marshal(m)
-	w.Header().Set("Content-Type", consts.ContentTypeProtobuf)
+	w.Header().Set("Content-Type", transport.ContentTypeProtobuf)
 	_, _ = w.Write(b)
 }
 
@@ -180,7 +182,7 @@ func options(t *testing.T, srv *httptest.Server, f *fakeGoogle) (LoginOptions, *
 	}, tokens
 }
 
-var freshSequence = []string{consts.CheckinPath, consts.UploadDeviceConfigPath, consts.AuthPath, consts.TOCPath}
+var freshSequence = []string{checkin.CheckinPath, checkin.UploadDeviceConfigPath, auth.AuthPath, checkin.TOCPath}
 
 func TestLoginFresh(t *testing.T) {
 	f, srv := newFake(t)
@@ -218,7 +220,7 @@ func TestLoginReusesCachedSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.takeCalls(); !slices.Equal(got, []string{consts.TOCPath}) {
+	if got := f.takeCalls(); !slices.Equal(got, []string{checkin.TOCPath}) {
 		t.Fatalf("second login calls = %v, want only toc (no new check-in)", got)
 	}
 	if uint64(s.GSFID) != fakeGSFID || s.AuthToken.Reveal() != "ya29.SECRET-AUTH-1" {
@@ -239,7 +241,7 @@ func TestLoginRefreshesExpiringAuthToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.takeCalls(); !slices.Equal(got, []string{consts.AuthPath, consts.TOCPath}) {
+	if got := f.takeCalls(); !slices.Equal(got, []string{auth.AuthPath, checkin.TOCPath}) {
 		t.Fatalf("calls = %v, want auth then toc on the same device", got)
 	}
 	if s.AuthToken.Reveal() != "ya29.SECRET-AUTH-2" {
@@ -260,7 +262,7 @@ func TestLoginFallsBackOnceWhenCacheRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := append([]string{consts.TOCPath}, freshSequence...)
+	want := append([]string{checkin.TOCPath}, freshSequence...)
 	if got := f.takeCalls(); !slices.Equal(got, want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
@@ -283,7 +285,7 @@ func TestLoginDoesNotLoopWhenAlwaysRejected(t *testing.T) {
 		t.Fatalf("err = %v, want ErrSessionRejected", err)
 	}
 	calls := f.takeCalls()
-	if n := strings.Count(strings.Join(calls, " "), consts.TOCPath); n != 2 {
+	if n := strings.Count(strings.Join(calls, " "), checkin.TOCPath); n != 2 {
 		t.Fatalf("toc called %d times (%v), want exactly 2: cached, then one fresh attempt", n, calls)
 	}
 }
@@ -297,7 +299,7 @@ func TestLoginTermsNotAcceptedByDefault(t *testing.T) {
 	if !errors.Is(err, ErrTermsRequired) {
 		t.Fatalf("err = %v, want ErrTermsRequired", err)
 	}
-	if slices.Contains(f.takeCalls(), consts.AcceptTOSPath) || f.accepted {
+	if slices.Contains(f.takeCalls(), checkin.AcceptTOSPath) || f.accepted {
 		t.Fatal("terms must not be accepted without AcceptTerms")
 	}
 	if strings.Contains(err.Error(), "SECRET") {
@@ -315,7 +317,7 @@ func TestLoginAcceptsTermsWhenAllowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{consts.CheckinPath, consts.UploadDeviceConfigPath, consts.AuthPath, consts.TOCPath, consts.AcceptTOSPath, consts.TOCPath}
+	want := []string{checkin.CheckinPath, checkin.UploadDeviceConfigPath, auth.AuthPath, checkin.TOCPath, checkin.AcceptTOSPath, checkin.TOCPath}
 	if got := f.takeCalls(); !slices.Equal(got, want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
@@ -338,7 +340,7 @@ func TestLoginWithAuthTokenSkipsExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{consts.CheckinPath, consts.UploadDeviceConfigPath, consts.TOCPath}
+	want := []string{checkin.CheckinPath, checkin.UploadDeviceConfigPath, checkin.TOCPath}
 	if got := f.takeCalls(); !slices.Equal(got, want) {
 		t.Fatalf("calls = %v, want %v (no /auth)", got, want)
 	}
@@ -391,7 +393,7 @@ func TestLoginMissingCredentials(t *testing.T) {
 func TestExchangeOAuthToken(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
-		if r.URL.Path != consts.AuthPath || r.PostForm.Get("Token") != "oauth2_4/SECRET" {
+		if r.URL.Path != auth.AuthPath || r.PostForm.Get("Token") != "oauth2_4/SECRET" {
 			t.Errorf("unexpected exchange request")
 		}
 		_, _ = io.WriteString(w, "Token="+fakeAAS+"\nEmail="+fakeEmail+"\n")

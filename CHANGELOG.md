@@ -18,6 +18,18 @@ can find its baseline.
 `Upstream` is required for protocol, profile and schema entries. Use the
 commit that `tools/upstreamwatch` reported and that you set in `upstream.json`.
 
+## Unreleased — module restructure
+
+- Internal packages reorganised into modules with fixed dependencies,
+  enforced by `architecture_test.go`. `internal/consts` is gone: each module
+  keeps its protocol values in its own `protocol.go`; shared ones live in
+  `internal/transport`. `Secret` moved to `internal/secret`. `checkin` and
+  `play` call the API through an interface they define. No public API or
+  protocol change.
+  - Kind: fix
+- Docs: the README holds usage; `docs/` is no longer tracked.
+  - Kind: feature
+
 ## Unreleased — initial implementation
 
 - First version: login (AAS and auth tokens), device check-in, details,

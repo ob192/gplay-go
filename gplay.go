@@ -1,7 +1,15 @@
 // Package gplay downloads free Android apps from Google Play by speaking the
 // same API the Play Store app uses.
 //
-// The package is under construction; see docs/adr for the build plan.
+// This package is the public facade. It composes the internal modules and is
+// the only way programs (cmd/gplay, tools/*) reach them:
+//
+//	login.go     Login, ExchangeOAuthToken   (auth, checkin, session, device)
+//	client.go    Client: Details, Resolve... (api, play)
+//	download.go  Download                    (download, bundle)
+//
+// The allowed imports between modules are listed and enforced in
+// architecture_test.go.
 package gplay
 
 // Version is the library version, set at release time.

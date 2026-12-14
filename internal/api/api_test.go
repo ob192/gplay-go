@@ -12,12 +12,15 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/auth"
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/session"
+	"github.com/ob192/gplay-go/internal/transport"
 )
+
+// tocPath is a real /fdfe/ path; api cannot import checkin (it is below it).
+const tocPath = FDFEPath + "toc"
 
 const (
 	authTok   = "ya29.SECRET-AUTH-abcdef"
@@ -34,10 +37,10 @@ func fullSession(t *testing.T) *session.Session {
 	}
 	return &session.Session{
 		Email: "x@example.com", Profile: p, Locale: "en_US", TZ: "UTC",
-		AuthToken: auth.NewSecret(authTok), GSFID: 0x3a8b1c2d4e5f6071,
-		CheckinConsistencyToken: auth.NewSecret(consTok),
-		DeviceConfigToken:       auth.NewSecret(configTok),
-		DFECookie:               auth.NewSecret(cookie),
+		AuthToken: secret.New(authTok), GSFID: 0x3a8b1c2d4e5f6071,
+		CheckinConsistencyToken: secret.New(consTok),
+		DeviceConfigToken:       secret.New(configTok),
+		DFECookie:               secret.New(cookie),
 	}
 }
 
@@ -74,8 +77,8 @@ func TestHeadersFullSession(t *testing.T) {
 		"X-Dfe-Device-Id":                        "3a8b1c2d4e5f6071",
 		"Accept-Language":                        "en-US",
 		"X-Dfe-Userlanguages":                    "en_US",
-		"X-Dfe-Encoded-Targets":                  consts.DFEEncodedTargets,
-		"X-Dfe-Phenotype":                        consts.DFEPhenotype,
+		"X-Dfe-Encoded-Targets":                  DFEEncodedTargets,
+		"X-Dfe-Phenotype":                        DFEPhenotype,
 		"X-Dfe-Client-Id":                        "am-android-google",
 		"X-Dfe-Network-Type":                     "4",
 		"X-Dfe-Request-Params":                   "timeoutMs=4000",
@@ -100,8 +103,8 @@ func TestHeadersFullSession(t *testing.T) {
 
 func TestHeadersBeforeLogin(t *testing.T) {
 	s := fullSession(t)
-	s.AuthToken, s.GSFID = auth.Secret{}, 0
-	s.CheckinConsistencyToken, s.DeviceConfigToken, s.DFECookie = auth.Secret{}, auth.Secret{}, auth.Secret{}
+	s.AuthToken, s.GSFID = secret.Secret{}, 0
+	s.CheckinConsistencyToken, s.DeviceConfigToken, s.DFECookie = secret.Secret{}, secret.Secret{}, secret.Secret{}
 	h := Headers(s)
 	for _, k := range []string{"Authorization", "X-Dfe-Device-Id", "X-Dfe-Device-Checkin-Consistency-Token", "X-Dfe-Device-Config-Token", "X-Dfe-Cookie"} {
 		if _, ok := h[k]; ok {
@@ -139,7 +142,7 @@ func TestDoErrors(t *testing.T) {
 			_, _ = w.Write(tc.body)
 		}))
 		c := &Client{HTTP: srv.Client(), BaseURL: srv.URL}
-		_, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodGet, Path: consts.TOCPath})
+		_, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodGet, Path: tocPath})
 		srv.Close()
 
 		if !errors.Is(err, tc.want) {
@@ -147,7 +150,7 @@ func TestDoErrors(t *testing.T) {
 			continue
 		}
 		var ae *Error
-		if !errors.As(err, &ae) || ae.Message != tc.msg || ae.RetryAfter != tc.retry || ae.Path != consts.TOCPath {
+		if !errors.As(err, &ae) || ae.Message != tc.msg || ae.RetryAfter != tc.retry || ae.Path != tocPath {
 			t.Errorf("HTTP %d: %+v", tc.status, ae)
 		}
 		for _, secret := range []string{authTok, consTok, configTok, cookie, "SECRET"} {
@@ -160,7 +163,7 @@ func TestDoErrors(t *testing.T) {
 
 func TestDoSendsHeadersAndDecodes(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != consts.TOCPath || r.Header.Get("Authorization") != "Bearer "+authTok || r.Header.Get("Content-Type") != consts.ContentTypeProtobuf {
+		if r.URL.Path != tocPath || r.Header.Get("Authorization") != "Bearer "+authTok || r.Header.Get("Content-Type") != transport.ContentTypeProtobuf {
 			t.Errorf("request: %s auth=%q ct=%q", r.URL.Path, r.Header.Get("Authorization"), r.Header.Get("Content-Type"))
 		}
 		b, _ := proto.Marshal(&pb.ResponseWrapper{Payload: &pb.Payload{TocResponse: &pb.TocResponse{Cookie: proto.String("c")}}})
@@ -168,7 +171,7 @@ func TestDoSendsHeadersAndDecodes(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL}
-	w, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodPost, Path: consts.TOCPath, Body: []byte{1}, ContentType: consts.ContentTypeProtobuf})
+	w, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodPost, Path: tocPath, Body: []byte{1}, ContentType: transport.ContentTypeProtobuf})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +217,7 @@ func TestDoRetries(t *testing.T) {
 			var waits []time.Duration
 			c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Retries: tc.retries,
 				Sleep: func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }}
-			_, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodGet, Path: consts.TOCPath})
+			_, err := c.Do(context.Background(), fullSession(t), Request{Method: http.MethodGet, Path: tocPath})
 			if tc.wantErr == nil && err != nil || tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}
@@ -231,7 +234,7 @@ func TestDoRetryStopsOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Retries: 3}
-	if _, err := c.Do(ctx, fullSession(t), Request{Method: http.MethodGet, Path: consts.TOCPath}); err == nil {
+	if _, err := c.Do(ctx, fullSession(t), Request{Method: http.MethodGet, Path: tocPath}); err == nil {
 		t.Fatal("expected an error")
 	}
 }

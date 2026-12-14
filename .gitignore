@@ -29,3 +29,6 @@ session.json
 *.apks
 *.obb
 *.dm
+
+# Design notes and runbooks stay local; the README is the only tracked doc
+/docs/

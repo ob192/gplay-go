@@ -1,6 +1,6 @@
 // Package auth exchanges Google tokens for a Play API auth token.
 //
-// Two ways in (ADR 0004):
+// Two ways in:
 //
 //   - A: a one-time OAuth token (copied from accounts.google.com/EmbeddedSetup)
 //     is exchanged for a long-lived AAS token (Client.AASToken). The AAS token
@@ -10,25 +10,27 @@
 // Passwords are never handled. Tokens are wrapped in Secret so they cannot be
 // printed by accident.
 //
-// Ordering is phase 5's job: upstream runs check-in first, so the auth
+// Ordering is the caller's job: upstream runs check-in first, so the auth
 // exchange can include the device's GSF ID.
+//
+// Module: depends on secret, device, securefile, transport.
+// API: Client (AASToken, AuthToken), Tokens, TokenStore, FileStore, errors.
 package auth
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // maxReply caps how much of a reply is read; replies are a few hundred bytes.
@@ -36,57 +38,31 @@ const maxReply = 64 << 10
 
 // Client performs the token exchanges.
 type Client struct {
-	// HTTP is the client used for requests. Nil means NewHTTPClient().
+	// HTTP is the client used for requests. Nil means transport.NewHTTPClient().
 	HTTP *http.Client
-	// BaseURL overrides consts.BaseURL (tests).
+	// BaseURL overrides transport.BaseURL (tests).
 	BaseURL string
-}
-
-// NewHTTPClient returns a client shaped like upstream's: HTTP/1.1 only, with
-// no ALPN negotiation (upstream uses reqwest "native-tls-no-alpn"). Google's
-// auth endpoint is known to be sensitive to how the TLS handshake looks.
-func NewHTTPClient() *http.Client {
-	tr := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   15 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
-		ForceAttemptHTTP2:   false,
-		TLSNextProto:        map[string]func(string, *tls.Conn) http.RoundTripper{}, // disables HTTP/2 and ALPN
-		TLSHandshakeTimeout: 15 * time.Second,
-		IdleConnTimeout:     90 * time.Second,
-		MaxIdleConns:        4,
-	}
-	return &http.Client{Transport: tr, Timeout: 60 * time.Second}
 }
 
 func (c *Client) http() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return NewHTTPClient()
+	return transport.NewHTTPClient()
 }
 
-func (c *Client) authURL() string {
-	base := c.BaseURL
-	if base == "" {
-		base = consts.BaseURL
-	}
-	return strings.TrimSuffix(base, "/") + consts.AuthPath
-}
+func (c *Client) authURL() string { return transport.URL(c.BaseURL, AuthPath) }
 
 // AASResult is the outcome of the OAuth-to-AAS exchange.
 type AASResult struct {
-	AASToken Secret
+	AASToken secret.Secret
 	// Email as Google reports it; may differ in case or dots from the input.
 	Email string
 }
 
 // AASToken exchanges a one-time OAuth token for a long-lived AAS token.
 // The OAuth token is consumed even if this call fails afterwards.
-func (c *Client) AASToken(ctx context.Context, email string, oauthToken Secret) (*AASResult, error) {
+func (c *Client) AASToken(ctx context.Context, email string, oauthToken secret.Secret) (*AASResult, error) {
 	if email == "" || oauthToken.IsZero() {
 		return nil, fmt.Errorf("auth: email and OAuth token are required")
 	}
@@ -96,9 +72,9 @@ func (c *Client) AASToken(ctx context.Context, email string, oauthToken Secret) 
 	if err != nil {
 		return nil, fmt.Errorf("auth: build request: %w", err)
 	}
-	req.Header.Set("User-Agent", consts.AASUserAgent) // empty: Go then sends no User-Agent
-	req.Header.Set("Content-Type", consts.ContentTypeForm)
-	req.Header.Set("App", consts.GMSPackage)
+	req.Header.Set("User-Agent", AASUserAgent) // empty: Go then sends no User-Agent
+	req.Header.Set("Content-Type", transport.ContentTypeForm)
+	req.Header.Set("App", transport.GMSPackage)
 
 	reply, err := c.do(req, StepAAS)
 	if err != nil {
@@ -108,24 +84,24 @@ func (c *Client) AASToken(ctx context.Context, email string, oauthToken Secret) 
 	if tok == "" {
 		return nil, &Error{Step: StepAAS, Kind: ErrUnexpectedResponse, Status: http.StatusOK}
 	}
-	return &AASResult{AASToken: NewSecret(tok), Email: reply["email"]}, nil
+	return &AASResult{AASToken: secret.New(tok), Email: reply["email"]}, nil
 }
 
 // aasForm builds the OAuth-to-AAS form (upstream AuthRequest::default + new).
-func aasForm(email string, oauthToken Secret) url.Values {
+func aasForm(email string, oauthToken secret.Secret) url.Values {
 	return url.Values{
-		"lang":                         {consts.Language},
-		"google_play_services_version": {consts.AASPlayServicesVersion},
-		"sdk_version":                  {consts.AASSDKVersion},
-		"device_country":               {consts.CountryCode},
+		"lang":                         {Language},
+		"google_play_services_version": {AASPlayServicesVersion},
+		"sdk_version":                  {AASSDKVersion},
+		"device_country":               {CountryCode},
 		"Email":                        {email},
-		"service":                      {consts.AASService},
+		"service":                      {AASService},
 		"get_accountid":                {"1"},
 		"ACCESS_TOKEN":                 {"1"},
-		"callerPkg":                    {consts.GMSPackage},
+		"callerPkg":                    {transport.GMSPackage},
 		"add_account":                  {"1"},
 		"Token":                        {oauthToken.Reveal()},
-		"callerSig":                    {consts.CallerSig},
+		"callerSig":                    {CallerSig},
 		"droidguard_results":           {"null"},
 	}
 }
@@ -133,7 +109,7 @@ func aasForm(email string, oauthToken Secret) url.Values {
 // AuthRequest is the input to the AAS-to-auth exchange.
 type AuthRequest struct {
 	Email    string
-	AASToken Secret
+	AASToken secret.Secret
 	Profile  *device.Profile
 	// GSFID is the device ID from check-in (phase 5). Zero means unknown;
 	// upstream always has it, so expect Google to be stricter without it.
@@ -142,7 +118,7 @@ type AuthRequest struct {
 
 // AuthResult is the outcome of the AAS-to-auth exchange.
 type AuthResult struct {
-	AuthToken Secret
+	AuthToken secret.Secret
 	// Expiry is when Google says the token expires; zero if not reported.
 	Expiry time.Time
 }
@@ -176,7 +152,7 @@ func (c *Client) AuthToken(ctx context.Context, r AuthRequest) (*AuthResult, err
 	if tok == "" {
 		return nil, &Error{Step: StepAuth, Kind: ErrUnexpectedResponse, Status: http.StatusOK}
 	}
-	res := &AuthResult{AuthToken: NewSecret(tok)}
+	res := &AuthResult{AuthToken: secret.New(tok)}
 	if sec, err := strconv.ParseInt(reply["expiry"], 10, 64); err == nil && sec > 0 {
 		res.Expiry = time.Unix(sec, 0).UTC()
 	}
@@ -190,21 +166,21 @@ func authQuery(r AuthRequest) url.Values {
 		"sdk_version":                  {strconv.Itoa(r.Profile.Build.SDK)},
 		"Email":                        {r.Email},
 		"google_play_services_version": {strconv.Itoa(r.Profile.GSFVersion)},
-		"device_country":               {consts.CountryCode},
-		"lang":                         {consts.Language},
-		"callerSig":                    {consts.CallerSig},
-		"app":                          {consts.VendingPackage},
-		"client_sig":                   {consts.ClientSig},
-		"callerPkg":                    {consts.GMSPackage},
+		"device_country":               {CountryCode},
+		"lang":                         {Language},
+		"callerSig":                    {CallerSig},
+		"app":                          {VendingPackage},
+		"client_sig":                   {ClientSig},
+		"callerPkg":                    {transport.GMSPackage},
 		"Token":                        {r.AASToken.Reveal()},
 		"oauth2_foreground":            {"1"},
-		"token_request_options":        {consts.AuthTokenRequestOptions},
+		"token_request_options":        {AuthTokenRequestOptions},
 		"check_email":                  {"1"},
 		"system_partition":             {"1"},
-		"service":                      {consts.AuthService},
+		"service":                      {AuthService},
 	}
 	if r.GSFID != 0 {
-		q.Set("androidId", GSFIDHex(r.GSFID))
+		q.Set("androidId", device.IDHex(r.GSFID))
 	}
 	return q
 }
@@ -212,18 +188,14 @@ func authQuery(r AuthRequest) url.Values {
 // authHeaders builds the AAS-to-auth headers (upstream append_auth_headers).
 func authHeaders(r AuthRequest) map[string]string {
 	h := map[string]string{
-		"App":        consts.GMSPackage,
-		"User-Agent": fmt.Sprintf(consts.AuthUserAgentFormat, r.Profile.Build.Device, r.Profile.Build.ID),
+		"App":        transport.GMSPackage,
+		"User-Agent": transport.AuthUserAgent(r.Profile.Build.Device, r.Profile.Build.ID),
 	}
 	if r.GSFID != 0 {
-		h["Device"] = GSFIDHex(r.GSFID)
+		h["Device"] = device.IDHex(r.GSFID)
 	}
 	return h
 }
-
-// GSFIDHex formats a GSF ID the way upstream does (lowercase hex of the
-// signed 64-bit value's bits).
-func GSFIDHex(id int64) string { return strconv.FormatUint(uint64(id), 16) } //nolint:gosec // reinterpret the ID's 64 bits on purpose
 
 // do sends the request and returns the parsed key=value reply, or an *Error.
 func (c *Client) do(req *http.Request, step Step) (map[string]string, error) {

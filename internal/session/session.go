@@ -1,6 +1,9 @@
 // Package session holds the state a logged-in client needs for every API
 // call: auth token, device ID and the tokens check-in hands out. It is plain
-// data; internal/checkin fills it and internal/api reads it.
+// data; checkin fills it and api reads it.
+//
+// Module: depends on secret, device, securefile.
+// API: Session, Store, FileStore, ErrNoSession.
 package session
 
 import (
@@ -11,8 +14,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/ob192/gplay-go/internal/auth"
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/securefile"
 )
 
@@ -24,13 +27,13 @@ type Session struct {
 	Locale  string // e.g. "en_US"
 	TZ      string // e.g. "UTC"
 
-	AuthToken  auth.Secret
+	AuthToken  secret.Secret
 	AuthExpiry time.Time // zero if unknown
 
-	GSFID                   int64       // device ID from check-in ("androidId")
-	CheckinConsistencyToken auth.Secret // from check-in
-	DeviceConfigToken       auth.Secret // from uploadDeviceConfig
-	DFECookie               auth.Secret // from toc
+	GSFID                   int64         // device ID from check-in ("androidId")
+	CheckinConsistencyToken secret.Secret // from check-in
+	DeviceConfigToken       secret.Secret // from uploadDeviceConfig
+	DFECookie               secret.Secret // from toc
 
 	CreatedAt time.Time
 }
@@ -127,11 +130,11 @@ func (f FileStore) Load(_ context.Context, profiles *device.Set) (*Session, erro
 		Profile:                 p,
 		Locale:                  fs.Locale,
 		TZ:                      fs.TZ,
-		AuthToken:               auth.NewSecret(fs.AuthToken),
+		AuthToken:               secret.New(fs.AuthToken),
 		GSFID:                   int64(id), //nolint:gosec // device IDs use all 64 bits
-		CheckinConsistencyToken: auth.NewSecret(fs.CheckinConsistencyToken),
-		DeviceConfigToken:       auth.NewSecret(fs.DeviceConfigToken),
-		DFECookie:               auth.NewSecret(fs.DFECookie),
+		CheckinConsistencyToken: secret.New(fs.CheckinConsistencyToken),
+		DeviceConfigToken:       secret.New(fs.DeviceConfigToken),
+		DFECookie:               secret.New(fs.DFECookie),
 		CreatedAt:               fs.CreatedAt,
 	}
 	if fs.AuthExpiry != nil {
@@ -152,7 +155,7 @@ func (f FileStore) Save(_ context.Context, s *Session) error {
 		Locale:                  s.Locale,
 		TZ:                      s.TZ,
 		AuthToken:               s.AuthToken.Reveal(),
-		GSFID:                   auth.GSFIDHex(s.GSFID),
+		GSFID:                   device.IDHex(s.GSFID),
 		CheckinConsistencyToken: s.CheckinConsistencyToken.Reveal(),
 		DeviceConfigToken:       s.DeviceConfigToken.Reveal(),
 		DFECookie:               s.DFECookie.Reveal(),

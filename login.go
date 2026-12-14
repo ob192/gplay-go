@@ -11,13 +11,15 @@ import (
 	"github.com/ob192/gplay-go/internal/auth"
 	"github.com/ob192/gplay-go/internal/checkin"
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/session"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // Public names for types that live in internal packages.
 type (
 	// Secret holds a token; it prints redacted. See NewSecret.
-	Secret = auth.Secret
+	Secret = secret.Secret
 	// Tokens are the saved credentials of one account.
 	Tokens = auth.Tokens
 	// TokenStore persists Tokens.
@@ -62,7 +64,7 @@ const (
 )
 
 // NewSecret wraps a token so it cannot be printed by accident.
-func NewSecret(v string) Secret { return auth.NewSecret(v) }
+func NewSecret(v string) Secret { return secret.New(v) }
 
 // DeviceProfile returns a built-in profile by name; "" means the default.
 func DeviceProfile(name string) (*Profile, error) {
@@ -184,7 +186,7 @@ func newLogin(ctx context.Context, o LoginOptions) (*login, error) {
 	}
 	hc := o.HTTPClient
 	if hc == nil {
-		hc = auth.NewHTTPClient()
+		hc = transport.NewHTTPClient()
 	}
 	l := &login{
 		o:       o,

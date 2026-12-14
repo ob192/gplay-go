@@ -19,8 +19,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/play"
 )
 
 // playAndFiles fakes Play plus the download host. The first delivery hands
@@ -41,7 +41,7 @@ func (p *playAndFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.paths = append(p.paths, r.URL.Path)
 	write := func(m proto.Message) { b, _ := proto.Marshal(m); _, _ = w.Write(b) }
 	switch {
-	case r.URL.Path == consts.DetailsPath:
+	case r.URL.Path == play.DetailsPath:
 		write(&pb.ResponseWrapper{Payload: &pb.Payload{DetailsResponse: &pb.DetailsResponse{Item: &pb.Item{
 			Title: proto.String("Demo"),
 			Offer: []*pb.Offer{{Micros: proto.Int64(0), OfferType: proto.Int32(1)}},
@@ -49,10 +49,10 @@ func (p *playAndFiles) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				PackageName: proto.String("org.example.demo"), VersionCode: proto.Int64(77), VersionString: proto.String("7.7"),
 			}},
 		}}}})
-	case r.URL.Path == consts.PurchasePath:
+	case r.URL.Path == play.PurchasePath:
 		p.purchases++
 		write(&pb.ResponseWrapper{Payload: &pb.Payload{BuyResponse: &pb.BuyResponse{EncodedDeliveryToken: proto.String("T")}}})
-	case r.URL.Path == consts.DeliveryPath:
+	case r.URL.Path == play.DeliveryPath:
 		p.deliveries++
 		gen := "/gen" + string(rune('0'+p.deliveries))
 		host := "http://" + r.Host

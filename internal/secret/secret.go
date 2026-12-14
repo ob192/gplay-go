@@ -1,4 +1,8 @@
-package auth
+// Package secret wraps tokens so they cannot be printed or logged by accident.
+//
+// Module: leaf. Depends on nothing else in this repository.
+// API: Secret, New, Redact.
+package secret
 
 import (
 	"fmt"
@@ -10,8 +14,8 @@ import (
 // unexported, so encoding/json and similar encoders see nothing.
 type Secret struct{ v string }
 
-// NewSecret wraps a token.
-func NewSecret(v string) Secret { return Secret{v: v} }
+// New wraps a token.
+func New(v string) Secret { return Secret{v: v} }
 
 // Reveal returns the token. Call it only where the value is sent or stored.
 func (s Secret) Reveal() string { return s.v }
@@ -23,7 +27,7 @@ func (s Secret) IsZero() bool { return s.v == "" }
 func (s Secret) String() string { return Redact(s.v) }
 
 // GoString makes %#v redacted too.
-func (s Secret) GoString() string { return "auth.Secret(" + Redact(s.v) + ")" }
+func (s Secret) GoString() string { return "secret.Secret(" + Redact(s.v) + ")" }
 
 // Format makes every fmt verb, including %q and %x, print the redacted form.
 func (s Secret) Format(f fmt.State, verb rune) {

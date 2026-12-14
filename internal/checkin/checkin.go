@@ -7,6 +7,10 @@
 //  3. (auth.Client.AuthToken with the GSF ID — done by the caller.)
 //  4. TOC: receive the DFE cookie, or learn that terms must be accepted.
 //  5. AcceptTOS, only when the caller opted in, then TOC again.
+//
+// Module: depends on api, session, device, pb, secret, transport.
+// API: Client (Checkin, UploadDeviceConfig, TOC, AcceptTOS), TermsError,
+// errors; Client talks to Google only through the API interface.
 package checkin
 
 import (
@@ -21,10 +25,11 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ob192/gplay-go/internal/api"
-	"github.com/ob192/gplay-go/internal/auth"
-	"github.com/ob192/gplay-go/internal/consts"
+	"github.com/ob192/gplay-go/internal/device"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/session"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // ErrTermsRequired: the account must accept the Play Store terms first.
@@ -34,9 +39,16 @@ var ErrTermsRequired = errors.New("checkin: Google Play terms of service must be
 // ErrNoCookie: toc returned neither terms nor a cookie.
 var ErrNoCookie = errors.New("checkin: toc returned no DFE cookie")
 
+// API is what check-in needs from the Play API module; *api.Client implements it.
+type API interface {
+	Do(ctx context.Context, s *session.Session, r api.Request) (*pb.ResponseWrapper, error)
+	Raw(req *http.Request, path string) ([]byte, error)
+	URL(path string) string
+}
+
 // Client performs the check-in calls.
 type Client struct {
-	API *api.Client
+	API API
 	Now func() time.Time // nil means time.Now
 }
 
@@ -53,31 +65,31 @@ func (c *Client) Checkin(ctx context.Context, s *session.Session) error {
 	if err != nil {
 		return fmt.Errorf("checkin: encode request: %w", err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.API.URL(consts.CheckinPath), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.API.URL(CheckinPath), bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("checkin: build request: %w", err)
 	}
 	// Upstream uses its auth headers here (append_auth_headers).
-	req.Header.Set("App", consts.GMSPackage)
-	req.Header.Set("User-Agent", fmt.Sprintf(consts.AuthUserAgentFormat, s.Profile.Build.Device, s.Profile.Build.ID))
+	req.Header.Set("App", transport.GMSPackage)
+	req.Header.Set("User-Agent", transport.AuthUserAgent(s.Profile.Build.Device, s.Profile.Build.ID))
 	if s.GSFID != 0 {
-		req.Header.Set("Device", auth.GSFIDHex(s.GSFID))
+		req.Header.Set("Device", device.IDHex(s.GSFID))
 	}
-	req.Header.Set("Content-Type", consts.ContentTypeProtobuf)
+	req.Header.Set("Content-Type", transport.ContentTypeProtobuf)
 
-	raw, err := c.API.Raw(req, consts.CheckinPath)
+	raw, err := c.API.Raw(req, CheckinPath)
 	if err != nil {
 		return err
 	}
 	var resp pb.AndroidCheckinResponse
 	if err := proto.Unmarshal(raw, &resp); err != nil {
-		return &api.Error{Kind: api.ErrBadResponse, Path: consts.CheckinPath, Status: http.StatusOK, Message: "reply is not an AndroidCheckinResponse"}
+		return &api.Error{Kind: api.ErrBadResponse, Path: CheckinPath, Status: http.StatusOK, Message: "reply is not an AndroidCheckinResponse"}
 	}
 	if resp.GetAndroidId() == 0 {
-		return &api.Error{Kind: api.ErrBadResponse, Path: consts.CheckinPath, Status: http.StatusOK, Message: "no device ID in reply"}
+		return &api.Error{Kind: api.ErrBadResponse, Path: CheckinPath, Status: http.StatusOK, Message: "no device ID in reply"}
 	}
 	s.GSFID = int64(resp.GetAndroidId()) //nolint:gosec // the ID uses all 64 bits; sent as hex of the bits
-	s.CheckinConsistencyToken = auth.NewSecret(resp.GetDeviceCheckinConsistencyToken())
+	s.CheckinConsistencyToken = secret.New(resp.GetDeviceCheckinConsistencyToken())
 	return nil
 }
 
@@ -88,22 +100,22 @@ func (c *Client) UploadDeviceConfig(ctx context.Context, s *session.Session) err
 		return fmt.Errorf("checkin: encode device config: %w", err)
 	}
 	w, err := c.API.Do(ctx, s, api.Request{
-		Method: http.MethodPost, Path: consts.UploadDeviceConfigPath,
-		Body: body, ContentType: consts.ContentTypeProtobuf,
+		Method: http.MethodPost, Path: UploadDeviceConfigPath,
+		Body: body, ContentType: transport.ContentTypeProtobuf,
 	})
 	if err != nil {
 		return err
 	}
 	tok := w.GetPayload().GetUploadDeviceConfigResponse().GetUploadDeviceConfigToken()
 	if tok == "" {
-		return &api.Error{Kind: api.ErrBadResponse, Path: consts.UploadDeviceConfigPath, Status: http.StatusOK, Message: "no device config token"}
+		return &api.Error{Kind: api.ErrBadResponse, Path: UploadDeviceConfigPath, Status: http.StatusOK, Message: "no device config token"}
 	}
-	s.DeviceConfigToken = auth.NewSecret(tok)
+	s.DeviceConfigToken = secret.New(tok)
 	return nil
 }
 
 // TermsError carries the token needed to accept the terms.
-type TermsError struct{ Token auth.Secret }
+type TermsError struct{ Token secret.Secret }
 
 func (e *TermsError) Error() string { return ErrTermsRequired.Error() }
 func (e *TermsError) Unwrap() error { return ErrTermsRequired }
@@ -111,32 +123,32 @@ func (e *TermsError) Unwrap() error { return ErrTermsRequired }
 // TOC fetches the DFE cookie into s.DFECookie. If terms must be accepted it
 // returns a *TermsError (errors.Is ErrTermsRequired).
 func (c *Client) TOC(ctx context.Context, s *session.Session) error {
-	w, err := c.API.Do(ctx, s, api.Request{Method: http.MethodGet, Path: consts.TOCPath})
+	w, err := c.API.Do(ctx, s, api.Request{Method: http.MethodGet, Path: TOCPath})
 	if err != nil {
 		return err
 	}
 	toc := w.GetPayload().GetTocResponse()
 	if toc == nil {
-		return &api.Error{Kind: api.ErrBadResponse, Path: consts.TOCPath, Status: http.StatusOK, Message: "no toc response"}
+		return &api.Error{Kind: api.ErrBadResponse, Path: TOCPath, Status: http.StatusOK, Message: "no toc response"}
 	}
 	if toc.GetTosToken() != "" || toc.GetTosContent() != "" {
-		return &TermsError{Token: auth.NewSecret(toc.GetTosToken())}
+		return &TermsError{Token: secret.New(toc.GetTosToken())}
 	}
 	if toc.GetCookie() == "" {
 		return ErrNoCookie
 	}
-	s.DFECookie = auth.NewSecret(toc.GetCookie())
+	s.DFECookie = secret.New(toc.GetCookie())
 	return nil
 }
 
 // AcceptTOS accepts the Play Store terms with the token from a TermsError.
 // Only call it when the account owner explicitly agreed.
-func (c *Client) AcceptTOS(ctx context.Context, s *session.Session, token auth.Secret) error {
+func (c *Client) AcceptTOS(ctx context.Context, s *session.Session, token secret.Secret) error {
 	if token.IsZero() {
 		return fmt.Errorf("checkin: no terms token to accept")
 	}
 	// Upstream sends this form without a Content-Type header.
 	form := url.Values{"tost": {token.Reveal()}, "toscme": {"false"}}
-	_, err := c.API.Do(ctx, s, api.Request{Method: http.MethodPost, Path: consts.AcceptTOSPath, Body: []byte(form.Encode())})
+	_, err := c.API.Do(ctx, s, api.Request{Method: http.MethodPost, Path: AcceptTOSPath, Body: []byte(form.Encode())})
 	return err
 }

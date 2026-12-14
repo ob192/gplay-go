@@ -1,7 +1,9 @@
 // Package api sends protobuf requests to the Play API (/fdfe/...) with the
 // headers the Play Store app sends, and decodes the ResponseWrapper envelope.
-// Every header and value comes from internal/consts (upstream
-// append_default_headers); this package only assembles them.
+// Header values live in protocol.go (upstream append_default_headers).
+//
+// Module: depends on secret, device, session, pb, transport.
+// API: Client (Do, Raw, URL), Request, Error and its sentinels, Headers, UserAgent.
 package api
 
 import (
@@ -18,11 +20,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/ob192/gplay-go/internal/auth"
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
 	"github.com/ob192/gplay-go/internal/pb"
 	"github.com/ob192/gplay-go/internal/session"
+	"github.com/ob192/gplay-go/internal/transport"
 )
 
 // maxResponse caps a decoded API reply. Details and delivery replies are
@@ -31,8 +32,8 @@ const maxResponse = 16 << 20
 
 // Client sends API requests.
 type Client struct {
-	HTTP    *http.Client // nil means auth.NewHTTPClient()
-	BaseURL string       // empty means consts.BaseURL
+	HTTP    *http.Client // nil means transport.NewHTTPClient()
+	BaseURL string       // empty means transport.BaseURL
 
 	// Retries is how many times Do retries after a rate limit or 5xx.
 	// 0 means no retries (check-in calls); NewRetrying sets DefaultRetries.
@@ -76,22 +77,16 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return auth.NewHTTPClient()
+	return transport.NewHTTPClient()
 }
 
-// URL joins the base URL and an absolute path like consts.TOCPath.
-func (c *Client) URL(path string) string {
-	base := c.BaseURL
-	if base == "" {
-		base = consts.BaseURL
-	}
-	return strings.TrimSuffix(base, "/") + path
-}
+// URL joins the base URL and an absolute path like FDFEPath+"toc".
+func (c *Client) URL(path string) string { return transport.URL(c.BaseURL, path) }
 
 // Request is one API call.
 type Request struct {
 	Method      string // GET or POST
-	Path        string // e.g. consts.TOCPath
+	Path        string // e.g. tocPath
 	Query       url.Values
 	Body        []byte
 	ContentType string // set only when non-empty, as upstream
@@ -268,18 +263,18 @@ func Headers(s *session.Session) http.Header {
 	}
 	h.Set("User-Agent", UserAgent(s.Profile))
 	if s.GSFID != 0 {
-		h.Set("X-DFE-Device-Id", auth.GSFIDHex(s.GSFID))
+		h.Set("X-DFE-Device-Id", device.IDHex(s.GSFID))
 	}
 	h.Set("Accept-Language", strings.ReplaceAll(s.Locale, "_", "-"))
-	h.Set("X-DFE-Encoded-Targets", consts.DFEEncodedTargets)
-	h.Set("X-DFE-Phenotype", consts.DFEPhenotype)
-	h.Set("X-DFE-Client-Id", consts.DFEClientID)
-	h.Set("X-DFE-Network-Type", consts.DFENetworkType)
+	h.Set("X-DFE-Encoded-Targets", DFEEncodedTargets)
+	h.Set("X-DFE-Phenotype", DFEPhenotype)
+	h.Set("X-DFE-Client-Id", DFEClientID)
+	h.Set("X-DFE-Network-Type", DFENetworkType)
 	h.Set("X-DFE-Content-Filters", "")
 	h.Set("X-Limit-Ad-Tracking-Enabled", "false")
 	h.Set("X-Ad-Id", "")
 	h.Set("X-DFE-UserLanguages", s.Locale)
-	h.Set("X-DFE-Request-Params", consts.DFERequestParams)
+	h.Set("X-DFE-Request-Params", DFERequestParams)
 	if !s.CheckinConsistencyToken.IsZero() {
 		h.Set("X-DFE-Device-Checkin-Consistency-Token", s.CheckinConsistencyToken.Reveal())
 	}
@@ -307,7 +302,7 @@ func UserAgent(p *device.Profile) string {
 	}
 	return fmt.Sprintf("%s/%s (api=%s,versionCode=%d,sdk=%d,device=%s,hardware=%s,product=%s,"+
 		"platformVersionRelease=%s,model=%s,buildId=%s,isWideScreen=%s,supportedAbis=%s)",
-		consts.FinskyAgent, versionName, consts.FinskyAPI, versionCode, p.Build.SDK,
+		FinskyAgent, versionName, FinskyAPI, versionCode, p.Build.SDK,
 		p.Build.Device, p.Build.Hardware, p.Build.Product, p.Build.Release, p.Build.Model,
-		p.Build.ID, consts.FinskyIsWideScreen, strings.Join(p.Platforms, ";"))
+		p.Build.ID, FinskyIsWideScreen, strings.Join(p.Platforms, ";"))
 }

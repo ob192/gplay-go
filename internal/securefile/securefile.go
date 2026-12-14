@@ -1,6 +1,9 @@
 // Package securefile reads and writes JSON files that hold secrets: written
 // atomically with mode 0600 inside a 0700 directory, and refused on read if
 // group or others can read them.
+//
+// Module: leaf. Depends on nothing else in this repository.
+// API: ReadJSON, WriteJSON, Remove, ErrNotExist.
 package securefile
 
 import (

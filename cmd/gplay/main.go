@@ -142,7 +142,7 @@ func hintFor(err error) string {
 	case errors.Is(err, gplay.ErrNoTokens), errors.Is(err, gplay.ErrMissingAASToken):
 		return `run "gplay login" first, or set GPLAY_AUTH_TOKEN`
 	case errors.Is(err, gplay.ErrTokenExpired), errors.Is(err, gplay.ErrBadCredentials):
-		return `get a new OAuth token and run "gplay login" again (see docs/USAGE.md)`
+		return `get a new OAuth token and run "gplay login" again (see README.md)`
 	case errors.Is(err, gplay.ErrNeedsBrowser):
 		return "sign in to the account once in a browser, then get a new OAuth token"
 	case errors.Is(err, gplay.ErrTermsRequired):
@@ -267,7 +267,7 @@ func cmdLogin(ctx context.Context, args []string, e env) error {
 Exchanges a one-time OAuth token (oauth2_4/...) for a long-lived AAS token,
 stores it in the state dir, then registers the device and caches the session.
 The OAuth token is read from $`+envOAuthToken+` or, if unset, from stdin.
-See docs/USAGE.md for how to get one.`, e)
+See README.md for how to get one.`, e)
 	c.register(fs)
 	pos, err := parse(fs, args)
 	if err != nil {

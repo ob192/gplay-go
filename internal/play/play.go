@@ -14,21 +14,26 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ob192/gplay-go/internal/api"
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/pb"
 	"github.com/ob192/gplay-go/internal/session"
+	"github.com/ob192/gplay-go/internal/transport"
 )
+
+// API is what app calls need from the Play API module; *api.Client implements it.
+type API interface {
+	Do(ctx context.Context, s *session.Session, r api.Request) (*pb.ResponseWrapper, error)
+}
 
 // Client makes app calls for one session.
 type Client struct {
-	API     *api.Client
+	API     API
 	Session *session.Session
 }
 
 // Details fetches an app's metadata (GET /fdfe/details?doc=<pkg>).
 func (c *Client) Details(ctx context.Context, pkg string) (*App, error) {
 	w, err := c.API.Do(ctx, c.Session, api.Request{
-		Method: http.MethodGet, Path: consts.DetailsPath, Query: url.Values{"doc": {pkg}},
+		Method: http.MethodGet, Path: DetailsPath, Query: url.Values{"doc": {pkg}},
 	})
 	if err != nil {
 		return nil, mapAPIError(err, pkg)
@@ -49,8 +54,8 @@ func (c *Client) BulkDetails(ctx context.Context, pkgs []string) ([]*App, error)
 		return nil, fmt.Errorf("play: encode bulk details: %w", err)
 	}
 	w, err := c.API.Do(ctx, c.Session, api.Request{
-		Method: http.MethodPost, Path: consts.BulkDetailsPath,
-		Body: body, ContentType: consts.ContentTypeProtobuf,
+		Method: http.MethodPost, Path: BulkDetailsPath,
+		Body: body, ContentType: transport.ContentTypeProtobuf,
 	})
 	if err != nil {
 		return nil, mapAPIError(err, strings.Join(pkgs, ","))
@@ -76,7 +81,7 @@ func (c *Client) Acquire(ctx context.Context, app *App, versionCode int64) (stri
 		return "", fmt.Errorf("%w: %s (%s)", ErrNotFree, app.Package, app.Price)
 	}
 	w, err := c.API.Do(ctx, c.Session, api.Request{
-		Method: http.MethodPost, Path: consts.PurchasePath,
+		Method: http.MethodPost, Path: PurchasePath,
 		Query: appQuery(app, versionCode), Body: []byte{},
 	})
 	if err != nil {
@@ -95,13 +100,13 @@ func (c *Client) Delivery(ctx context.Context, app *App, versionCode int64, toke
 	if token != "" {
 		q.Set("dtok", token)
 	}
-	w, err := c.API.Do(ctx, c.Session, api.Request{Method: http.MethodGet, Path: consts.DeliveryPath, Query: q})
+	w, err := c.API.Do(ctx, c.Session, api.Request{Method: http.MethodGet, Path: DeliveryPath, Query: q})
 	if err != nil {
 		return nil, mapAPIError(err, app.Package)
 	}
 	resp := w.GetPayload().GetDeliveryResponse()
 	if resp == nil {
-		return nil, &api.Error{Kind: api.ErrBadResponse, Path: consts.DeliveryPath, Status: http.StatusOK, Message: "no delivery response"}
+		return nil, &api.Error{Kind: api.ErrBadResponse, Path: DeliveryPath, Status: http.StatusOK, Message: "no delivery response"}
 	}
 	return deliveryFrom(resp, app.Package, versionCode)
 }
@@ -112,7 +117,7 @@ func appQuery(app *App, versionCode int64) url.Values {
 	}
 	ot := app.OfferType
 	if ot == 0 {
-		ot = consts.DefaultOfferType
+		ot = DefaultOfferType
 	}
 	return url.Values{
 		"ot":  {strconv.Itoa(ot)},
@@ -150,14 +155,14 @@ func appFromItem(item *pb.Item, pkg string) *App {
 
 func deliveryFrom(resp *pb.DeliveryResponse, pkg string, versionCode int64) (*Delivery, error) {
 	switch st := resp.GetStatus(); st {
-	case consts.DeliveryOK:
-	case consts.DeliveryRegionBlocked:
+	case DeliveryOK:
+	case DeliveryRegionBlocked:
 		return nil, &StatusError{Kind: ErrRegion, Package: pkg, Status: st}
-	case consts.DeliveryNotOwned:
+	case DeliveryNotOwned:
 		return nil, &StatusError{Kind: ErrNotOwned, Package: pkg, Status: st}
-	case consts.DeliveryRemoved:
+	case DeliveryRemoved:
 		return nil, &StatusError{Kind: ErrRemoved, Package: pkg, Status: st}
-	case consts.DeliveryIncompatible:
+	case DeliveryIncompatible:
 		return nil, &StatusError{Kind: ErrIncompatible, Package: pkg, Status: st}
 	default:
 		return nil, &StatusError{Kind: ErrUnknownStatus, Package: pkg, Status: st}

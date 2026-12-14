@@ -24,4 +24,4 @@ its `v1` file is ahead of this one: delivery data gained fields such as
 `servedVersionCode`, `md5`, `incrementalSignature` and
 `alternateCompressedAppData`, and some messages were renamed or removed
 (for example `DexMetadata` became `DexMetadataData`). Switching to it changes
-generated type names; decide when a delivery change requires it (ADR 0009).
+generated type names; decide when a delivery change requires it.

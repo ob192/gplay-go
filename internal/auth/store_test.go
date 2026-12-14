@@ -9,13 +9,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ob192/gplay-go/internal/secret"
 )
 
 func TestFileStoreRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "tokens.json")
 	store := FileStore{Path: path}
 	exp := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
-	in := &Tokens{Email: testEmail, AASToken: NewSecret(testAAS), AuthToken: NewSecret(testAuth), AuthExpiry: exp}
+	in := &Tokens{Email: testEmail, AASToken: secret.New(testAAS), AuthToken: secret.New(testAuth), AuthExpiry: exp}
 
 	if err := store.Save(context.Background(), in); err != nil {
 		t.Fatal(err)
@@ -48,7 +50,7 @@ func TestFileStoreRoundTrip(t *testing.T) {
 
 func TestFileStoreWithoutAuthToken(t *testing.T) {
 	store := FileStore{Path: filepath.Join(t.TempDir(), "tokens.json")}
-	if err := store.Save(context.Background(), &Tokens{Email: testEmail, AASToken: NewSecret(testAAS)}); err != nil {
+	if err := store.Save(context.Background(), &Tokens{Email: testEmail, AASToken: secret.New(testAAS)}); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(store.Path)
@@ -123,10 +125,10 @@ func TestTokensValid(t *testing.T) {
 	}{
 		{"nil", nil, false},
 		{"no auth token", &Tokens{}, false},
-		{"no expiry known", &Tokens{AuthToken: NewSecret("a")}, true},
-		{"fresh", &Tokens{AuthToken: NewSecret("a"), AuthExpiry: now.Add(time.Hour)}, true},
-		{"inside margin", &Tokens{AuthToken: NewSecret("a"), AuthExpiry: now.Add(time.Minute)}, false},
-		{"expired", &Tokens{AuthToken: NewSecret("a"), AuthExpiry: now.Add(-time.Minute)}, false},
+		{"no expiry known", &Tokens{AuthToken: secret.New("a")}, true},
+		{"fresh", &Tokens{AuthToken: secret.New("a"), AuthExpiry: now.Add(time.Hour)}, true},
+		{"inside margin", &Tokens{AuthToken: secret.New("a"), AuthExpiry: now.Add(time.Minute)}, false},
+		{"expired", &Tokens{AuthToken: secret.New("a"), AuthExpiry: now.Add(-time.Minute)}, false},
 	}
 	for _, tc := range cases {
 		if got := tc.t.Valid(now, 5*time.Minute); got != tc.want {

@@ -18,10 +18,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ob192/gplay-go/internal/api"
-	"github.com/ob192/gplay-go/internal/auth"
-	"github.com/ob192/gplay-go/internal/consts"
 	"github.com/ob192/gplay-go/internal/device"
 	"github.com/ob192/gplay-go/internal/pb"
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/session"
 )
 
@@ -120,12 +119,12 @@ func newClient(t *testing.T, replies map[string]func(http.ResponseWriter)) (*Cli
 		t.Fatal(err)
 	}
 	s := &session.Session{Email: "x@example.com", Profile: p, Locale: "en_US", TZ: "UTC",
-		AuthToken: auth.NewSecret("ya29.SECRET-AUTH"), GSFID: 0x1234}
+		AuthToken: secret.New("ya29.SECRET-AUTH"), GSFID: 0x1234}
 	return &Client{API: &api.Client{HTTP: srv.Client(), BaseURL: srv.URL}, Session: s}, f
 }
 
 func TestDetails(t *testing.T) {
-	c, f := newClient(t, map[string]func(http.ResponseWriter){consts.DetailsPath: proto200(detailsFixture(0))})
+	c, f := newClient(t, map[string]func(http.ResponseWriter){DetailsPath: proto200(detailsFixture(0))})
 	app, err := c.Details(context.Background(), pkg)
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +146,7 @@ func TestDetailsNotFound(t *testing.T) {
 		"http 404":      status(http.StatusNotFound),
 		"empty payload": proto200(&pb.ResponseWrapper{Payload: &pb.Payload{DetailsResponse: &pb.DetailsResponse{}}}),
 	} {
-		c, _ := newClient(t, map[string]func(http.ResponseWriter){consts.DetailsPath: reply})
+		c, _ := newClient(t, map[string]func(http.ResponseWriter){DetailsPath: reply})
 		if _, err := c.Details(context.Background(), pkg); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
 		}
@@ -158,7 +157,7 @@ func TestBulkDetails(t *testing.T) {
 	resp := &pb.ResponseWrapper{Payload: &pb.Payload{BulkDetailsResponse: &pb.BulkDetailsResponse{Entry: []*pb.BulkDetailsEntry{
 		{Item: itemFixture("a.one", 0)}, {}, {Item: itemFixture("c.three", 990000)},
 	}}}}
-	c, f := newClient(t, map[string]func(http.ResponseWriter){consts.BulkDetailsPath: proto200(resp)})
+	c, f := newClient(t, map[string]func(http.ResponseWriter){BulkDetailsPath: proto200(resp)})
 	apps, err := c.BulkDetails(context.Background(), []string{"a.one", "b.missing", "c.three"})
 	if err != nil {
 		t.Fatal(err)
@@ -174,8 +173,8 @@ func TestBulkDetails(t *testing.T) {
 
 func TestAcquireRefusesPaidWithoutRequest(t *testing.T) {
 	c, f := newClient(t, map[string]func(http.ResponseWriter){
-		consts.DetailsPath:  proto200(detailsFixture(1990000)),
-		consts.PurchasePath: proto200(&pb.ResponseWrapper{}),
+		DetailsPath:  proto200(detailsFixture(1990000)),
+		PurchasePath: proto200(&pb.ResponseWrapper{}),
 	})
 	app, err := c.Details(context.Background(), pkg)
 	if err != nil {
@@ -188,7 +187,7 @@ func TestAcquireRefusesPaidWithoutRequest(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNotFree", err)
 	}
 	for _, cl := range f.calls {
-		if cl.path == consts.PurchasePath {
+		if cl.path == PurchasePath {
 			t.Fatal("a purchase request was sent for a paid app")
 		}
 	}
@@ -206,7 +205,7 @@ func TestAcquireWithoutOfferIsRefused(t *testing.T) {
 
 func TestAcquire(t *testing.T) {
 	resp := &pb.ResponseWrapper{Payload: &pb.Payload{BuyResponse: &pb.BuyResponse{EncodedDeliveryToken: proto.String("DTOK")}}}
-	c, f := newClient(t, map[string]func(http.ResponseWriter){consts.PurchasePath: proto200(resp)})
+	c, f := newClient(t, map[string]func(http.ResponseWriter){PurchasePath: proto200(resp)})
 	app := &App{Package: pkg, VersionCode: 4200, Free: true}
 	tok, err := c.Acquire(context.Background(), app, 0)
 	if err != nil || tok != "DTOK" {
@@ -219,7 +218,7 @@ func TestAcquire(t *testing.T) {
 }
 
 func TestDelivery(t *testing.T) {
-	c, f := newClient(t, map[string]func(http.ResponseWriter){consts.DeliveryPath: proto200(deliveryFixture(1))})
+	c, f := newClient(t, map[string]func(http.ResponseWriter){DeliveryPath: proto200(deliveryFixture(1))})
 	d, err := c.Delivery(context.Background(), &App{Package: pkg, VersionCode: 4200, OfferType: 1}, 0, "DTOK")
 	if err != nil {
 		t.Fatal(err)
@@ -259,7 +258,7 @@ func TestDelivery(t *testing.T) {
 }
 
 func TestDeliveryWithoutTokenOmitsDtok(t *testing.T) {
-	c, f := newClient(t, map[string]func(http.ResponseWriter){consts.DeliveryPath: proto200(deliveryFixture(1))})
+	c, f := newClient(t, map[string]func(http.ResponseWriter){DeliveryPath: proto200(deliveryFixture(1))})
 	if _, err := c.Delivery(context.Background(), &App{Package: pkg, VersionCode: 1}, 7, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +284,7 @@ func TestDeliveryErrors(t *testing.T) {
 		"http 429":              {status(http.StatusTooManyRequests), api.ErrRateLimited},
 	}
 	for name, tc := range cases {
-		c, _ := newClient(t, map[string]func(http.ResponseWriter){consts.DeliveryPath: tc.reply})
+		c, _ := newClient(t, map[string]func(http.ResponseWriter){DeliveryPath: tc.reply})
 		_, err := c.Delivery(context.Background(), &App{Package: pkg, VersionCode: 1}, 0, "SECRET-DTOK")
 		if !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, tc.want)

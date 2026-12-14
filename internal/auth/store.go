@@ -6,15 +6,16 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/ob192/gplay-go/internal/secret"
 	"github.com/ob192/gplay-go/internal/securefile"
 )
 
 // Tokens is what a login needs to resume without the browser step.
 type Tokens struct {
 	Email      string
-	AASToken   Secret
-	AuthToken  Secret    // optional; short-lived
-	AuthExpiry time.Time // zero if unknown
+	AASToken   secret.Secret
+	AuthToken  secret.Secret // optional; short-lived
+	AuthExpiry time.Time     // zero if unknown
 }
 
 // ErrNoTokens is returned by Load when nothing has been saved yet.
@@ -63,8 +64,8 @@ func (s FileStore) Load(_ context.Context) (*Tokens, error) {
 	}
 	t := &Tokens{
 		Email:     ft.Email,
-		AASToken:  NewSecret(ft.AASToken),
-		AuthToken: NewSecret(ft.AuthToken),
+		AASToken:  secret.New(ft.AASToken),
+		AuthToken: secret.New(ft.AuthToken),
 	}
 	if ft.AuthExpiry != nil {
 		t.AuthExpiry = *ft.AuthExpiry

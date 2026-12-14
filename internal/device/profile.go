@@ -8,6 +8,9 @@
 //
 // Locale and timezone are not part of the choice of profile; the session
 // options set them. A profile's TimeZone is only a fallback.
+//
+// Module: leaf. Depends on nothing else in this repository.
+// API: Profile, Set (Embedded, LoadFile, Parse), Default, IDHex.
 package device
 
 import (

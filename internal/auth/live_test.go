@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
 )
 
 // Live tests talk to Google. They run only with GPLAY_LIVE=1 and a throwaway
@@ -41,7 +42,7 @@ func TestLiveAASToken(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
-	res, err := (&Client{}).AASToken(ctx, env["GPLAY_EMAIL"], NewSecret(env["GPLAY_OAUTH_TOKEN"]))
+	res, err := (&Client{}).AASToken(ctx, env["GPLAY_EMAIL"], secret.New(env["GPLAY_OAUTH_TOKEN"]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestLiveAuthToken(t *testing.T) {
 	}
 
 	res, err := (&Client{}).AuthToken(ctx, AuthRequest{
-		Email: env["GPLAY_EMAIL"], AASToken: NewSecret(env["GPLAY_AAS_TOKEN"]), Profile: p, GSFID: gsf,
+		Email: env["GPLAY_EMAIL"], AASToken: secret.New(env["GPLAY_AAS_TOKEN"]), Profile: p, GSFID: gsf,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ob192/gplay-go/internal/auth"
 	"github.com/ob192/gplay-go/internal/device"
+	"github.com/ob192/gplay-go/internal/secret"
 )
 
 func sample(t *testing.T) *Session {
@@ -23,11 +23,11 @@ func sample(t *testing.T) *Session {
 	}
 	return &Session{
 		Email: "secret.person@example.com", Profile: p, Locale: "en_US", TZ: "UTC",
-		AuthToken: auth.NewSecret("ya29.SECRET-A"), AuthExpiry: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
+		AuthToken: secret.New("ya29.SECRET-A"), AuthExpiry: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC),
 		GSFID:                   -0x1234567890abcdf, // negative: uses the top bit
-		CheckinConsistencyToken: auth.NewSecret("SECRET-B"),
-		DeviceConfigToken:       auth.NewSecret("SECRET-C"),
-		DFECookie:               auth.NewSecret("SECRET-D"),
+		CheckinConsistencyToken: secret.New("SECRET-B"),
+		DeviceConfigToken:       secret.New("SECRET-C"),
+		DFECookie:               secret.New("SECRET-D"),
 		CreatedAt:               time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC),
 	}
 }

@@ -1,6 +1,9 @@
 // Package download fetches delivery files to a directory: to "<name>.part"
 // first, resumed with HTTP range requests, checked for size and hash, then
 // renamed into place. It knows nothing about Play; callers pass URLs.
+//
+// Module: leaf. Depends on nothing else in this repository.
+// API: Fetch, Item, Options, Progress, SafeName, errors.
 package download
 
 import (

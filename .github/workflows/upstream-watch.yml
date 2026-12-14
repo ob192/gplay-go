@@ -1,7 +1,7 @@
 name: upstream-watch
 
 # Weekly: did upstream change the files we vendor or port from (upstream.json)?
-# Fails with the diff in the log when it did; follow docs/UPDATING.md.
+# Fails with the diff in the log when it did; see README.md, Maintenance.
 
 on:
   schedule:
